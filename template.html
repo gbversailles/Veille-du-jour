@@ -220,6 +220,7 @@ a.tile:hover{outline:1px solid var(--accent)}
 .carb:hover .carb-adr{color:var(--accent)}
 .carb-lieu{display:flex;flex-direction:column;gap:2px;min-width:0}
 .carb-adr{font-size:14px;line-height:1.35}
+.carb-enseigne{font-size:14px;font-weight:600}
 .carb-prix{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;white-space:nowrap}
 .bandeau{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-size:14px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:20}
 .badge-new{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent);color:var(--card)}
@@ -503,7 +504,7 @@ footer{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:16px;ju
       <div class="subhead">Taux immobiliers · Île-de-France {{#has_taux}}<span class="hint">{{taux_mois}}</span>{{/has_taux}}</div>
       {{#has_taux}}
       <div class="tiles">
-        {{#taux}}<div class="tile"><span class="tile-name">{{profil}}</span><span class="tile-value">{{taux}}</span><span class="tile-chg flat">meilleur taux</span></div>{{/taux}}
+        {{#taux}}<div class="tile"><span class="tile-name">{{profil}}</span><span class="tile-value">{{taux}}</span><span class="tile-chg {{dir}}">{{#has_evolution}}{{evolution}}{{/has_evolution}}{{^has_evolution}}meilleur taux{{/has_evolution}}</span></div>{{/taux}}
         {{#has_moyenne}}<div class="tile"><span class="tile-name">Moyenne France</span><span class="tile-value">{{taux_moyenne}}</span><span class="tile-chg flat">sur 25 ans</span></div>{{/has_moyenne}}
       </div>
       {{/has_taux}}
@@ -528,7 +529,7 @@ footer{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:16px;ju
       <div class="subhead">Carburant le moins cher <span class="hint">{{carburant_nom}}, à 5 km</span></div>
       {{#carburant}}
       <a class="carb" href="{{lien}}" target="_blank" rel="noopener">
-        <span class="carb-lieu"><span class="zone">{{zone}}</span><span class="carb-adr">{{adresse}}</span><span class="paper-src">{{maj}}</span></span>
+        <span class="carb-lieu"><span class="zone">{{zone}}</span>{{#has_enseigne}}<span class="carb-enseigne">{{enseigne}}</span>{{/has_enseigne}}<span class="carb-adr">{{adresse}}</span><span class="paper-src">{{maj}}</span></span>
         <span class="carb-prix">{{prix}}</span>
       </a>
       {{/carburant}}
@@ -552,6 +553,7 @@ footer{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:16px;ju
           <div class="match-line"><span>{{affiche}}</span></div>
         </div>
         {{/prochain}}
+        {{^prochain}}{{^rien}}<div class="match next"><div class="match-comp">Prochain match · pas encore programmé</div></div>{{/rien}}{{/prochain}}
         {{#rien}}<div class="soon">Aucun match trouvé ces derniers jours ni dans les prochains.</div>{{/rien}}
       </div>
       {{/foot}}

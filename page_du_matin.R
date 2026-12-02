@@ -293,7 +293,7 @@ marches <- list(
   cours("^NDX", "Nasdaq-100"),
   cours("^FCHI", "CAC 40"),
   cours("^GSPC", "S&P 500"),
-  cours("EURUSD=X", "EUR / USD", decimales = 4)
+  cours("DCAM.PA", "PEA Monde (DCAM)", decimales = 2, suffixe = " €")
 )
 
 cryptos <- list(
@@ -435,6 +435,7 @@ score_equipe <- function(eq) {
 }
 
 evenements <- list()
+ids_equipes <- list()
 erreurs_espn <- character()
 message("Équipes suivies : ", if (length(equipes)) paste(equipes, collapse = " | ") else "aucune")
 if (length(equipes)) {
@@ -469,6 +470,8 @@ if (length(equipes)) {
       dom <- dom[[1]]; ext <- ext[[1]]
       noms <- tolower(c(dom$team$displayName, dom$team$shortDisplayName, dom$team$name,
                         ext$team$displayName, ext$team$shortDisplayName, ext$team$name))
+      for (eq in list(dom, ext)) if (!is.null(eq$team$id))
+        for (n in tolower(c(eq$team$displayName, eq$team$shortDisplayName, eq$team$name))) ids_equipes[[n]] <- list(id = eq$team$id, ligue = lg)
       evenements[[as.character(e$id)]] <- list(
         comp = competitions[[lg]],
         t = as.POSIXct(substr(e$date, 1, 16), format = "%Y-%m-%dT%H:%M", tz = "UTC"),
@@ -485,12 +488,42 @@ message(length(evenements), " matchs trouvés au total sur ESPN")
 if (length(erreurs_espn)) message("Erreurs ESPN (", length(erreurs_espn), ") : ", paste(head(unique(erreurs_espn), 3), collapse = " || "))
 if (length(evenements)) message("Exemples d'affiches : ", paste(head(vapply(evenements, function(e) e$affiche, ""), 5), collapse = " | "))
 
+# Prochain match au-delà de la fenêtre interrogée jour par jour (sélections : trêves espacées) :
+# calendrier de l'équipe sur ESPN, en essayant plusieurs compétitions.
+prochain_lointain <- function(eq) {
+  info <- ids_equipes[[tolower(eq)]]
+  if (is.null(info)) { message("Prochain match lointain : identifiant ESPN inconnu pour ", eq); return(list()) }
+  for (lg in unique(c(info$ligue, "fifa.friendly", "uefa.nations", "fifa.world", "fifa.worldq.uefa", "uefa.euroq", "fra.1"))) {
+    j <- tryCatch(get_json(sprintf("https://site.api.espn.com/apis/site/v2/sports/soccer/%s/teams/%s/schedule", lg, info$id),
+                           list(fixture = "true")), error = function(e) NULL)
+    if (is.null(j)) next
+    fut <- list()
+    for (e in si_null(j$events, list())) {
+      t <- as.POSIXct(substr(si_null(e$date, ""), 1, 16), format = "%Y-%m-%dT%H:%M", tz = "UTC")
+      if (is.na(t) || t < Sys.time()) next
+      cs <- si_null(e$competitions[[1]]$competitors, list())
+      dom <- Filter(function(x) identical(x$homeAway, "home"), cs); ext <- Filter(function(x) identical(x$homeAway, "away"), cs)
+      if (!length(dom) || !length(ext)) next
+      fut[[length(fut) + 1]] <- list(comp = if (lg %in% names(competitions)) competitions[[lg]] else si_null(e$league$name, ""), t = t, termine = FALSE,
+                                     affiche = paste(nom_equipe(dom[[1]]), "–", nom_equipe(ext[[1]])))
+    }
+    if (length(fut)) {
+      fut <- fut[order(vapply(fut, function(e) as.numeric(e$t), 0))]
+      message("Prochain match lointain ", eq, " (", lg, ") : ", fut[[1]]$affiche, " le ", format(fut[[1]]$t, "%d/%m/%Y"))
+      return(head(fut, 1))
+    }
+  }
+  message("Prochain match lointain ", eq, " : aucun match programmé trouvé")
+  list()
+}
+
 foot <- lapply(equipes, function(eq) {
   ev <- Filter(function(e) tolower(eq) %in% e$noms, evenements)
   passes <- Filter(function(e) e$termine, ev)
   futurs <- Filter(function(e) !e$termine && !is.na(e$t) && e$t > Sys.time() - 3 * 3600, ev)
   if (length(passes)) passes <- passes[order(vapply(passes, function(e) as.numeric(e$t), 0), decreasing = TRUE)]
   if (length(futurs)) futurs <- futurs[order(vapply(futurs, function(e) as.numeric(e$t), 0))]
+  if (!length(futurs)) futurs <- prochain_lointain(eq)
   list(
     equipe = eq,
     resultats = unname(lapply(head(passes, 1), function(e)
@@ -694,6 +727,17 @@ if ("mma" %in% sports_choisis) {
 }
 if (length(combats_sherdog)) combats_mma <- combats_sherdog else if (length(combats_mma)) message("MMA : Sherdog sans résultat, secours ESPN")
 
+# Combats hors MMA (boxe…) : Sherdog ne les connaît pas, on les ajoute à la main.
+# Ils disparaissent d'eux-mêmes une fois la date passée.
+combats_annonces <- list(
+  list(nom = "Cédric Doumbé", adversaire = "Jake Paul", date = "2026-12-24", evenement = "Boxe · MVP, Dubaï"))
+if ("mma" %in% sports_choisis) for (c in combats_annonces) {
+  if (as.Date(c$date) < Sys.Date()) next
+  combats_mma[[length(combats_mma) + 1]] <- list(promotion = "", evenement = c$evenement,
+    t = as.POSIXct(paste(c$date, "20:00"), tz = "UTC"), termine = FALSE,
+    affiche = paste(c$nom, "–", c$adversaire), resultat = "")
+}
+
 mma_passes <- Filter(function(c) isTRUE(c$termine), combats_mma)
 mma_futurs <- Filter(function(c) !isTRUE(c$termine), combats_mma)
 if (length(mma_passes)) mma_passes <- mma_passes[order(-vapply(mma_passes, function(c) as.numeric(c$t), 0))]
@@ -807,6 +851,19 @@ message("Trajets calculés : ", length(trajets), if (trajet_trafic) " (avec traf
 codes_carburant <- c(E10 = "e10", SP95 = "sp95", SP98 = "sp98", GAZOLE = "gazole", E85 = "e85", GPLC = "gplc")
 code_carb <- unname(si_null(codes_carburant[toupper(si_null(reglages$carburant, "E10"))], "e10"))
 if (is.na(code_carb)) code_carb <- "e10"
+# Le flux officiel ne donne pas l'enseigne : on la lit dans l'API gratuite prix-carburants.2aaz.fr
+# (mêmes données, complétées des noms et enseignes), sinon rien.
+enseigne_station <- function(id) {
+  if (is.null(id)) return("")
+  e <- tryCatch({
+    j <- get_json(paste0("https://api.prix-carburants.2aaz.fr/station/", id))
+    marque <- si_null(j$Brand$name, si_null(j$brand$name, ""))
+    nom <- si_null(j$name, "")
+    if (nzchar(marque) && !grepl("^(autre|indépendant|sans enseigne)", tolower(marque))) marque else nom
+  }, error = function(e) { message("Enseigne introuvable pour la station ", id, " : ", conditionMessage(e)); "" })
+  message("Station ", id, " : enseigne « ", e, " »")
+  as.character(e)
+}
 stations_proches <- function(lat, lon, zone) tryCatch({
   champ <- paste0(code_carb, "_prix")
   maj <- paste0(code_carb, "_maj")
@@ -818,6 +875,7 @@ stations_proches <- function(lat, lon, zone) tryCatch({
                 error = function(e) get_json(url_carb, list(where = filtre, order_by = paste(champ, "asc"), limit = 1)))
   lapply(si_null(j$results, list()), function(s) list(
     zone = zone,
+    enseigne = (ens <- enseigne_station(s$id)), has_enseigne = nzchar(ens),
     maj = if (!is.null(s[[maj]])) {
       d <- as.Date(substr(as.character(s[[maj]]), 1, 10)); paste("prix du", as.POSIXlt(d)$mday, mois_courts[as.POSIXlt(d)$mon + 1])
     } else "",
@@ -1227,7 +1285,7 @@ mois_slug <- c("janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", 
                "septembre", "octobre", "novembre", "decembre")
 taux_idf <- NULL
 premier_du_mois <- as.Date(format(Sys.Date(), "%Y-%m-01"))
-for (k in 0:3) {
+for (k in 0:4) {
   d <- seq(premier_du_mois, by = "-1 month", length.out = k + 1)[k + 1]
   lt <- as.POSIXlt(d)
   url <- sprintf("https://www.cafpi.fr/credit-immobilier/barometre-taux/actualites-taux/analyse-taux-credit-immobilier-%s-%d",
@@ -1240,11 +1298,24 @@ for (k in 0:3) {
   v <- gsub("\\s+", " ", regmatches(m[2], gregexpr("\\d,\\d{2}\\s*%", m[2]))[[1]])
   nat <- regmatches(txt, regexec("Taux fixe 25 ans\\s+((?:\\d,\\d{2}\\s*%\\s*)+)", txt, perl = TRUE))[[1]]
   moyenne <- if (length(nat) >= 2) tail(gsub("\\s+", " ", regmatches(nat[2], gregexpr("\\d,\\d{2}\\s*%", nat[2]))[[1]]), 1) else ""
-  taux_idf <- list(
-    mois = paste(mois[lt$mon + 1], lt$year + 1900), lien = url,
-    lignes = list(list(profil = "Sur 25 ans", taux = v[4])),
-    moyenne = moyenne)
-  message("Taux immobiliers trouvés : baromètre CAFPI de ", taux_idf$mois)
+  if (is.null(taux_idf)) {
+    taux_idf <- list(
+      mois = paste(mois[lt$mon + 1], lt$year + 1900), lien = url,
+      lignes = list(list(profil = "Sur 25 ans", taux = v[4], evolution = "", has_evolution = FALSE, dir = "flat")),
+      moyenne = moyenne)
+    message("Taux immobiliers trouvés : baromètre CAFPI de ", taux_idf$mois)
+    next
+  }
+  # Mois précédent trouvé : évolution du taux sur 25 ans, en points
+  en_nombre <- function(x) as.numeric(sub(",", ".", gsub("[^0-9,]", "", x)))
+  ecart <- round(en_nombre(taux_idf$lignes[[1]]$taux) - en_nombre(v[4]), 2)
+  if (!is.na(ecart)) {
+    taux_idf$lignes[[1]]$evolution <- if (ecart == 0) paste("stable vs", mois[lt$mon + 1])
+      else paste0(if (ecart > 0) "▲ +" else "▼ −", nombre_fr(abs(ecart), 2), " pt vs ", mois[lt$mon + 1])
+    taux_idf$lignes[[1]]$has_evolution <- TRUE
+    taux_idf$lignes[[1]]$dir <- if (ecart > 0) "down" else if (ecart < 0) "up" else "flat"
+  }
+  message("Taux immobiliers : mois précédent (", mois[lt$mon + 1], ") ", v[4], ", évolution ", taux_idf$lignes[[1]]$evolution)
   break
 }
 if (is.null(taux_idf)) message("Taux immobiliers : baromètre CAFPI introuvable sur les 4 derniers mois")
