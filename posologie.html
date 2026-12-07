@@ -34,9 +34,10 @@ details.plie>.details{margin-top:8px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
 input,select{width:100%;border:1px solid #ced4da;border-radius:4px;padding:6px 8px;font:inherit;font-size:14px;background:#fff;color:var(--texte)}
 input.date,input.heure{border:2px solid #000;font-weight:600}
-.requis input:placeholder-shown,.requis.vide input{border:2px solid var(--rouge);background:#fff5f5}
+.section.deja input.date,.section.deja input.heure{border:1px solid #ced4da;font-weight:400}
+.requis input:placeholder-shown,.requis.vide input{border:1.5px solid #e8a0a6;background:#fffafa}
 .requis.rempli input:placeholder-shown{border:1px solid #ced4da;background:#fff}
-.groupe.a-choisir .bascule{border:2px solid var(--rouge);background:#fff5f5}
+.groupe.a-choisir .bascule{border:1.5px solid #e8a0a6;background:#fffafa}
 .regle3{margin-top:6px;font-size:13px}
 .tableau-defile{overflow-x:auto}
 .table-schemas{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -188,13 +189,13 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
                 <h4>Saisie de dose</h4>
                 <div class="cote mode-dates"><div><label>Date :</label><input class="date" type="date" id="d-date"></div><div><label>Heure :</label><input class="heure" type="time" id="d-heure" step="300"></div></div>
                 <div class="mode-heures" hidden><label>Temps depuis T0 (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-temps" step="0.1"></div>
-                <div class="cote" style="margin-top:6px"><div class="requis" id="zone-d-dose" style="flex:1.5"><label>Dose (mg) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-dose" placeholder=" "></div><div id="zone-d-voie" hidden><label for="d-voie">Voie :</label><select id="d-voie"><option value="PO">Per os</option><option value="IV">IV</option></select></div><div class="requis"><label>Durée perf. (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-duree" step="0.1" placeholder=" "></div></div>
+                <div class="cote" style="margin-top:6px"><div class="requis" id="zone-d-dose" style="flex:1.5"><label>Dose (mg) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-dose" placeholder=" "></div><div id="zone-d-voie" hidden><label for="d-voie">Voie :</label><select id="d-voie"><option value="PO">Per os</option><option value="IV">IV</option></select></div><div class="requis" id="zone-d-duree"><label>Durée perf. (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-duree" step="0.1" placeholder=" "></div></div>
                 <details class="plie regle3" id="regle3"><summary>Règle de 3 : dose réellement perfusée sur une durée</summary>
                   <div class="note" style="margin:4px 0">Pour une perfusion arrêtée avant la fin, ou pour découper une perfusion continue au moment d’un prélèvement : dose du segment = débit × durée du segment. En cas de découpage, saisir aussi le segment suivant avec le même débit (un seul segment de bout en bout donne le même résultat).</div>
                   <div class="cote"><div><label>Dose prévue (mg)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-dose"></div><div><label>sur (h)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-duree" step="0.1"></div><div><label>perfusée pendant (h)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-reel" step="0.1"></div></div>
                   <div class="centre" style="margin-top:6px"><span id="r3-resultat">—</span> <button class="btn petit contour" id="r3-utiliser" type="button" disabled>Utiliser</button></div>
                 </details>
-                <div style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="d-cov"></div>
+                <div class="requis" id="zone-d-cov" style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="d-cov" placeholder=" "></div>
                 <div class="centre" style="margin-top:8px"><button class="btn" id="ajouter-dose" type="button">Ajouter cette dose</button></div>
               </div>
               <div class="section">
@@ -202,7 +203,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
                 <div class="cote mode-dates"><div><label>Date :</label><input class="date" type="date" id="c-date"></div><div><label>Heure :</label><input class="heure" type="time" id="c-heure" step="300"></div></div>
                 <div class="mode-heures" hidden><label>Temps depuis T0 (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="c-temps" step="0.1"></div>
                 <div class="requis" id="zone-c-conc" style="margin-top:6px"><label id="lib-conc">Concentration (mg/L) :</label><input type="text" inputmode="decimal" autocomplete="off" id="c-conc" step="0.1" placeholder=" "></div>
-                <div style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="c-cov"></div>
+                <div class="requis" id="zone-c-cov" style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="c-cov" placeholder=" "></div>
                 <div class="centre" style="margin-top:8px"><button class="btn vert" id="ajouter-conc" type="button">Ajouter cette concentration</button></div>
               </div>
             </div>
@@ -275,7 +276,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
       <div class="carte">
         <div class="titre">Posologie à estimer</div>
         <div class="corps">
-          <div class="champ"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="p-cov"></div>
+          <div class="champ requis"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="p-cov" placeholder=" "></div>
           <div style="font-size:12px;font-weight:bold">Objectif thérapeutique :</div>
           <div class="groupe" data-objectif="priori"><button class="bascule actif" data-val="Concentration" type="button">Concentration</button><button class="bascule" data-val="CMI" type="button">CMI</button><button class="bascule" data-val="Probabiliste" type="button">Probabiliste</button></div>
           <div id="cible-priori"></div>
@@ -2865,9 +2866,14 @@ cloxa_CHV2025 <- list(
     var nd = etat.lignes.filter(function (l) { return nb(l.dose) > 0; }).length, nc = etat.lignes.filter(function (l) { return l.c !== '' && nb(l.c) >= 0; }).length;
     $('resume-donnees').textContent = plier ? '(' + nd + ' dose' + (nd > 1 ? 's' : '') + ', ' + nc + ' concentration' + (nc > 1 ? 's' : '') + ' — cliquer pour modifier)' : '';
   }
+  // Rappels (encadré rouge clair) des champs de saisie : retirés dès que le tableau contient l'information
   function majRempli() {
-    $('zone-d-dose').classList.toggle('rempli', etat.lignes.some(function (l) { return nb(l.dose) > 0; }));
-    $('zone-c-conc').classList.toggle('rempli', etat.lignes.some(function (l) { return l.c !== '' && nb(l.c) >= 0; }));
+    var doses = etat.lignes.some(function (l) { return nb(l.dose) > 0; }), concs = etat.lignes.some(function (l) { return l.c !== '' && nb(l.c) >= 0; });
+    var cov = etat.lignes.some(function (l) { return l.cov !== '' && nb(l.cov) > 0; });
+    $('zone-d-dose').classList.toggle('rempli', doses); $('zone-d-duree').classList.toggle('rempli', doses);
+    $('zone-c-conc').classList.toggle('rempli', concs);
+    $('zone-d-cov').classList.toggle('rempli', cov); $('zone-c-cov').classList.toggle('rempli', cov);
+    $('d-date').closest('.section').classList.toggle('deja', doses); $('c-date').closest('.section').classList.toggle('deja', concs);
   }
   function dessinerTableau() {
     majRempli();
@@ -2890,7 +2896,7 @@ cloxa_CHV2025 <- list(
       inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.value = l[c[0]];
       inp.setAttribute('aria-label', titreCol(c));
       inp.addEventListener('input', function () {
-        l[c[0]] = inp.value; invalider(); if (c[0] === 'cov') majClcg();
+        l[c[0]] = inp.value; invalider(); majRempli(); if (c[0] === 'cov') majClcg();
         if (l === etat.lignes[etat.lignes.length - 1] && !estVide(l)) { var n = ligneVide(); etat.lignes.push(n); $('tableau').tBodies[0].appendChild(creerLigne(n)); }
       });
       td.appendChild(inp); r.appendChild(td);
@@ -3467,7 +3473,7 @@ cloxa_CHV2025 <- list(
     var dj = function (x) { return arr(x, x >= 10 ? 0 : 1) + ' h' + (x > 72 ? ' (' + arr(x / 24, 1) + ' j)' : ''); };
     h += '<div style="font-size:13px;margin-bottom:8px">' +
       '<b>Demi-vie' + (pRef.V2 != null ? ' terminale' : '') + ' : ' + dj(demi) + '</b> · <b>AUC : ' + arr(auc.v, 0) + ' ' + UA() + '</b> <span class="note">(' + auc.lib + ')</span>' +
-      (demi > 24 ? '<br><span class="note">Équilibre atteint en 4 à 5 demi-vies (≈ ' + arr(4.5 * demi / 24, 1) + ' j) : « + 3 jours » sous le graphique pour le voir.</span>' : '') +
+      (demi > 24 ? '<br><span class="note">Équilibre atteint en 4 à 5 demi-vies (≈ ' + (4.5 * demi / 24 >= 28 ? fr(4.5 * demi / 168, 1) + ' semaines' : fr(4.5 * demi / 24, 1) + ' j') + ') : « + ' + libProlonge(pasProlonge()) + ' » sous le graphique pour le voir.</span>' : '') +
       (niv ? '<br><b>Ajustement du modèle : <span style="color:' + niv[1] + '">' + niv[0] + '</span></b> (écart maximal ' + Math.round(emax * 100) + ' %)' : '') + '<br>' +
       obs.map(function (o, k) { return '<span class="note">' + quand(o.t) + ' : observé ' + arr(o.c, 2) + ', prédit ' + arr(ipred[k], 2) + ' ' + U() + ' (' + (ecarts[k] >= 0 ? '+' : '') + Math.round(ecarts[k] * 100) + ' %)</span>'; }).join('<br>') + '</div>';
     z.innerHTML = h;
