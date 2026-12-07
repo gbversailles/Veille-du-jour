@@ -1,0 +1,40 @@
+// Tests de non-régression de posologie.html (Node + jsdom).
+// Installation : npm i jsdom@24      Lancement : node tests/regression.js posologie.html
+const {JSDOM,VirtualConsole}=require('jsdom'); const fs=require('fs');
+const fichier=process.argv[2]||'posologie.html', html=fs.readFileSync(fichier,'utf8'), erreurs=[], echecs=[];
+const vc=new VirtualConsole(); vc.on('jsdomError',e=>erreurs.push(e.message));
+function page(mol){ const W=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,url:'https://x/posologie.html'+(mol?'?mol='+mol:'')}).window, D=W.document, $=id=>D.getElementById(id);
+  const val=(id,v)=>{ $(id).value=String(v); $(id).dispatchEvent(new W.Event('input')); }, vis=s=>{ const e=D.querySelector(s); return e&&!e.closest('[hidden]'); };
+  return {W,D,$,val,vis}; }
+function ok(cond,lib){ console.log((cond?'OK    ':'ÉCHEC ')+lib); if(!cond) echecs.push(lib); }
+// 1. conversion des modèles R
+{ const {W}=page(); ok(W.ERREURS_CONVERSION.length===0, 'conversion des '+W.MODELES_PK.length+' modèles sans erreur'); }
+// 2. cas de référence (valeurs validées contre l'ancienne appli)
+{ const {D,$,val}=page('cefotaxime'); D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="F"]').click(); val('age',67); val('poids',69.5);
+  for (const t of [0,8,16]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',180); $('ajouter-dose').click(); }
+  val('c-temps',24.5); val('c-conc',8); $('ajouter-conc').click(); val('cible-stp-val',25); $('plie-precis').open=true; val('n-duree',24); val('n-dose-temps',24.5); val('n-plvt-temps',48.5); $('calculer-stp').click();
+  ok(/Administrer 2960 mg/.test($('reco-stp').textContent), 'céfotaxime Swartling (STP précis) = 2960 mg'); }
+{ const {D,$,val}=page('linezolide_po'); D.querySelector('.onglet[data-onglet="priori"]').click(); D.querySelector('[data-sexe="H"]').click(); val('age',88); val('poids',86.5); val('taille',170); val('p-cov',51); val('cible-priori-val',5.6);
+  $('plie-precis-priori').open=true; val('p-freq',2); val('p-temps',48); $('calculer-priori').click();
+  ok(/Administrer 596 mg/.test($('reco-priori').textContent), 'linézolide per os (a priori précis) = 596 mg'); }
+// 3. toutes les molécules : STP, a priori, autres intervalles, intervalle libre, prolongation
+{ const {W}=page(); for (const k of Object.keys(W.MOLECULES_PK)) { const {W:Wk,D,$,val,vis}=page(k), c=Wk.MOLECULES_PK[k];
+  D.querySelector('[data-mode="heures"]').click(); if (vis('[data-sexe="H"]')) D.querySelector('[data-sexe="H"]').click();
+  for (const [i,v] of [['age',60],['poids',70],['taille',170]]) if (vis('#'+i)) val(i,v); D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click());
+  const cv={CREAT:80,CLCR:80,CRP:40}[c.covariable.cle]||35;
+  val('d-temps',0); val('d-dose',500); if (vis('#d-duree')) val('d-duree',0.5); if (vis('#d-cov')) val('d-cov',cv); $('ajouter-dose').click(); val('d-temps',12); val('d-dose',500); $('ajouter-dose').click();
+  val('c-temps',23.5); val('c-conc',c.ymin); $('ajouter-conc').click(); $('calculer-stp').click(); const t1=$('toast').textContent;
+  if ($('plus-int')) $('plus-int').click(); if ($('int-perso')) { val('int-perso',30); $('int-perso').dispatchEvent(new Wk.Event('change')); } $('prolonger-stp').click();
+  const s1=$('qualite-stp').textContent+$('schemas-stp').textContent;
+  D.querySelector('.onglet[data-onglet="priori"]').click(); if (vis('#p-cov')) val('p-cov',cv); $('calculer-priori').click(); $('prolonger-priori').click();
+  ok(/terminé/.test(t1) && /terminé/.test($('toast').textContent) && !/NaN|undefined/.test(s1+$('schemas-priori').textContent), k+' : STP et a priori'); } }
+// 4. cohérence de l'affichage quand on change de molécule ou de modèle
+{ const {W,D,$}=page(); let pb=0;
+  for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));
+    for (const o of [...$('modele').options].map(o=>o.value)) { $('modele').value=o; $('modele').dispatchEvent(new W.Event('change'));
+      const att=[...new Set(W.MODELES_PK.filter(m=>m.molecule===k&&(o==='moyenne'||m.id===o)).flatMap(m=>m.besoins))].sort().join(',');
+      const aff=[...D.querySelectorAll('[data-besoin]')].filter(x=>!x.hidden).map(x=>x.dataset.besoin).sort().join(',');
+      if (att!==aff) { pb++; console.log('   écart '+k+' / '+o+' : affiché '+aff+' ≠ attendu '+att); } } }
+  ok(pb===0, 'champs patient = covariables du modèle choisi, pour toutes les molécules'); }
+ok(erreurs.length===0, 'aucune erreur JavaScript'+(erreurs.length?' : '+erreurs.slice(0,3).join(' | '):''));
+console.log(echecs.length ? '\n'+echecs.length+' échec(s)' : '\nTout est OK'); process.exit(echecs.length?1:0);
