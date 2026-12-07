@@ -221,6 +221,8 @@ a.tile:hover{outline:1px solid var(--accent)}
 .carb-lieu{display:flex;flex-direction:column;gap:2px;min-width:0}
 .carb-adr{font-size:14px;line-height:1.35}
 .carb-enseigne{font-size:14px;font-weight:600}
+.tile-eur{display:block;font-size:12px;color:var(--muted)}
+.tile-maj{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
 .carb-prix{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;white-space:nowrap}
 .bandeau{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-size:14px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.2);z-index:20}
 .badge-new{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent);color:var(--card)}
@@ -481,23 +483,26 @@ footer{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:16px;ju
 
     <section class="card" data-section="invest">
       <div class="card-head"><h2>Investissement</h2><button class="toggle" type="button">−</button></div>
-      <div class="subhead first">Bourse <span class="hint">clôture de la veille</span></div>
+      <div class="subhead first">Bourse <span class="hint">variation sur un jour</span></div>
       <div class="tiles">
         {{#markets}}
         <a class="tile" href="{{lien}}" target="_blank" rel="noopener">
           <span class="tile-name">{{name}}</span>
           <span class="tile-value">{{value}}</span>
           <span class="tile-chg {{dir}}">{{change}}</span>
+          {{#has_quand}}<span class="tile-maj">{{quand}}</span>{{/has_quand}}
         </a>
         {{/markets}}
       </div>
-      <div class="subhead">Cryptos <span class="hint">sur un jour, en euros</span></div>
+      <div class="subhead">Cryptos <span class="hint">sur un jour, en dollars</span></div>
       <div class="tiles">
         {{#cryptos}}
         <a class="tile" href="{{lien}}" target="_blank" rel="noopener">
           <span class="tile-name">{{name}}</span>
           <span class="tile-value">{{value}}</span>
+          {{#has_eur}}<span class="tile-eur">{{eur}}</span>{{/has_eur}}
           <span class="tile-chg {{dir}}">{{change}}</span>
+          {{#has_quand}}<span class="tile-maj">{{quand}}</span>{{/has_quand}}
         </a>
         {{/cryptos}}
       </div>
@@ -677,7 +682,7 @@ footer{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:16px;ju
 </div>
 
 <footer>
-  <span>Dernière mise à jour à {{updated}}</span>
+  <span>Dernière mise à jour le {{updated}}</span>
   <span>Sources : PubMed, Google Actualités, Le Monde, Open-Meteo, Yahoo Finance, ESPN, Jolpica-F1</span>
 </footer>
 

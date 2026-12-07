@@ -277,7 +277,9 @@ cours <- function(symbole, nom, decimales = 2, suffixe = "") {
     dernier <- tail(clotures, 1)
     precedent <- clotures[length(clotures) - 1]
     variation <- (dernier / precedent - 1) * 100
-    list(name = nom,
+    t_cours <- j$chart$result[[1]]$meta$regularMarketTime
+    quand <- if (is.null(t_cours)) "" else heure_actu(as.POSIXct(as.numeric(t_cours), origin = "1970-01-01", tz = "UTC"))
+    list(name = nom, quand = quand, has_quand = nzchar(quand),
          lien = paste0("https://fr.finance.yahoo.com/quote/", utils::URLencode(symbole, reserved = TRUE)),
          value = paste0(nombre_fr(dernier, decimales), suffixe),
          change = paste0(if (variation >= 0) "+" else "−", nombre_fr(abs(variation), 2), " %"),
@@ -285,7 +287,7 @@ cours <- function(symbole, nom, decimales = 2, suffixe = "") {
   }, error = function(e) {
     message("Cours indisponible pour ", nom, " : ", conditionMessage(e))
     list(name = nom, lien = paste0("https://fr.finance.yahoo.com/quote/", utils::URLencode(symbole, reserved = TRUE)),
-         value = "indisponible", change = "", dir = "flat")
+         value = "indisponible", change = "", dir = "flat", quand = "", has_quand = FALSE)
   })
 }
 
@@ -296,10 +298,18 @@ marches <- list(
   cours("DCAM.PA", "PEA Monde (DCAM)", decimales = 2, suffixe = " €")
 )
 
+# Cryptos en dollars (cours de référence), avec le prix en euros en petit
+crypto <- function(code, nom, decimales) {
+  x <- cours(paste0(code, "-USD"), nom, decimales = decimales, suffixe = " $")
+  eur <- cours(paste0(code, "-EUR"), nom, decimales = decimales, suffixe = " €")$value
+  x$eur <- if (identical(eur, "indisponible")) "" else eur
+  x$has_eur <- nzchar(x$eur)
+  x
+}
 cryptos <- list(
-  cours("BTC-EUR", "Bitcoin", decimales = 0, suffixe = " €"),
-  cours("ETH-EUR", "Ethereum", decimales = 0, suffixe = " €"),
-  cours("SOL-EUR", "Solana", decimales = 2, suffixe = " €")
+  crypto("BTC", "Bitcoin", 0),
+  crypto("ETH", "Ethereum", 0),
+  crypto("SOL", "Solana", 2)
 )
 
 # ---------- Actualités ----------
@@ -1417,7 +1427,7 @@ donnees <- list(
   has_domicile = nzchar(adresse_domicile),
   carburant_nom = toupper(si_null(reglages$carburant, "E10")),
   genere_ms = format(round(as.numeric(Sys.time()) * 1000), scientific = FALSE),
-  updated = format(as.POSIXct(Sys.time(), tz = "Europe/Paris"), "%H:%M", tz = "Europe/Paris")
+  updated = paste(date_courte(Sys.time()), "à", format(Sys.time(), "%H:%M", tz = "Europe/Paris"))
 )
 
 message("Traductions : ", stats_trad[["ok"]], " réussies, ", stats_trad[["echec"]], " en échec")
