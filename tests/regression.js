@@ -10,13 +10,16 @@ function ok(cond,lib){ console.log((cond?'OK    ':'ÉCHEC ')+lib); if(!cond) ech
 // 1. conversion des modèles R
 { const {W}=page(); ok(W.ERREURS_CONVERSION.length===0, 'conversion des '+W.MODELES_PK.length+' modèles sans erreur'); }
 // 2. cas de référence (valeurs validées contre l'ancienne appli)
-{ const {D,$,val}=page('cefotaxime'); D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="F"]').click(); val('age',67); val('poids',69.5);
+{ const {W,D,$,val}=page('cefotaxime'); D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="F"]').click(); val('age',67); val('poids',69.5);
   for (const t of [0,8,16]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',180); $('ajouter-dose').click(); }
   val('c-temps',24.5); val('c-conc',8); $('ajouter-conc').click(); val('cible-stp-val',25); $('plie-precis').open=true; val('n-duree',24); val('n-dose-temps',24.5); val('n-plvt-temps',48.5); $('calculer-stp').click();
-  ok(/Administrer 2960 mg/.test($('reco-stp').textContent), 'céfotaxime Swartling (STP précis) = 2960 mg'); }
+  ok(/Administrer 2960 mg/.test($('reco-stp').textContent), 'céfotaxime Swartling (STP précis) = 2960 mg');
+  const P=page('linezolide'); P.W.ADAPTATION.reprendre(JSON.parse(JSON.stringify(W.ADAPTATION.instantane('VB cefotaxime'))));
+  ok(/Administrer 2960 mg/.test(P.$('reco-stp').textContent) && P.$('molecule').value==='cefotaxime' && /identiques/.test(P.$('bandeau-sauvegarde').textContent), 'céfotaxime repris depuis une sauvegarde = 2960 mg'); }
 { const {D,$,val}=page('linezolide_po'); D.querySelector('.onglet[data-onglet="priori"]').click(); D.querySelector('[data-sexe="H"]').click(); val('age',88); val('poids',86.5); val('taille',170); val('p-cov',51); val('cible-priori-val',5.6);
   $('plie-precis-priori').open=true; val('p-freq',2); val('p-temps',48); $('calculer-priori').click();
   ok(/Administrer 596 mg/.test($('reco-priori').textContent), 'linézolide per os (a priori précis) = 596 mg'); }
+const repris=[];
 // 3. toutes les molécules : STP, a priori, autres intervalles, intervalle libre, prolongation
 { const {W}=page(); for (const k of Object.keys(W.MOLECULES_PK)) { const {W:Wk,D,$,val,vis}=page(k), c=Wk.MOLECULES_PK[k];
   D.querySelector('[data-mode="heures"]').click(); if (vis('[data-sexe="H"]')) D.querySelector('[data-sexe="H"]').click();
@@ -27,7 +30,11 @@ function ok(cond,lib){ console.log((cond?'OK    ':'ÉCHEC ')+lib); if(!cond) ech
   if ($('plus-int')) $('plus-int').click(); if ($('int-perso')) { val('int-perso',30); $('int-perso').dispatchEvent(new Wk.Event('change')); } $('prolonger-stp').click();
   const s1=$('qualite-stp').textContent+$('schemas-stp').textContent;
   D.querySelector('.onglet[data-onglet="priori"]').click(); if (vis('#p-cov')) val('p-cov',cv); $('calculer-priori').click(); $('prolonger-priori').click();
-  ok(/terminé/.test(t1) && /terminé/.test($('toast').textContent) && !/NaN|undefined/.test(s1+$('schemas-priori').textContent), k+' : STP et a priori'); } }
+  ok(/terminé/.test(t1) && /terminé/.test($('toast').textContent) && !/NaN|undefined/.test(s1+$('schemas-priori').textContent), k+' : STP et a priori');
+  // sauvegarde puis reprise dans une page neuve : mêmes résultats recalculés
+  const sv=JSON.parse(JSON.stringify(Wk.ADAPTATION.instantane('test '+k))); const P=page(k==='cefotaxime'?'vancomycine':'cefotaxime'); P.W.ADAPTATION.reprendre(sv);
+  if (!/identiques/.test(P.$('bandeau-sauvegarde').textContent)) repris.push(k+' ('+P.$('bandeau-sauvegarde').textContent.slice(0,120)+')'); } }
+ok(repris.length===0, 'sauvegarde puis reprise identique, pour toutes les molécules'+(repris.length?' : '+repris.join(' | '):''));
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));

@@ -107,6 +107,17 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
 .toast.visible{opacity:.95}.toast.erreur{background:var(--rouge)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.ouvert{display:flex}
+.entete-choix .champ-sauv{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end}
+.lib-court{display:none}@media (max-width:700px){.lib-long{display:none}.lib-court{display:inline}}
+.modal .boite.etroite{width:min(640px,96vw)}
+.liste-sauv{margin-top:10px;max-height:60vh;overflow:auto;border-top:1px solid #eee}
+.ligne-sauv{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #eee}
+.ligne-sauv .nom-sauv{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.ligne-sauv .date-sauv{font-size:11px;color:var(--doux);white-space:nowrap}
+.bandeau-sauv{background:#eef5ff;border:1px solid #c7dcf7;border-radius:6px;padding:8px 12px;margin:0 0 10px;font-size:13px;position:relative}
+.bandeau-sauv .ok{color:var(--vert);font-weight:600}.bandeau-sauv .alerte{color:var(--rouge);font-weight:600}
+.bandeau-sauv pre{white-space:pre-wrap;font:inherit;font-size:12px;margin:6px 0 0;background:#fff;padding:8px;border-radius:4px}
+.bandeau-sauv .fermer-bandeau{position:absolute;top:4px;right:6px}
 .modal .boite{background:#fff;border-radius:8px;width:min(1300px,96vw);max-height:94vh;overflow:auto;padding:14px}
 .clcg{background:#fff;border:1px solid #dee2e6;border-radius:4px;padding:6px;text-align:center;font-size:12px}
 </style>
@@ -117,11 +128,13 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
   <div class="entete-choix">
     <div class="champ"><label for="molecule">Molécule :</label><select id="molecule"></select></div>
     <div class="champ"><label for="modele">Modèle pharmacocinétique :</label><select id="modele"></select></div>
+    <div class="champ champ-sauv"><label>&nbsp;</label><button class="btn contour" id="btn-sauvegardes" type="button" title="Reprendre une adaptation sauvegardée"><span class="lib-long">Adaptations sauvegardées</span><span class="lib-court">Sauvegardes</span></button></div>
   </div>
   <div class="entete-liens"><button class="btn petit contour-rouge" id="tout-effacer" type="button">Effacer toutes les données</button><a href="./">Veille du jour</a><a href="referentiel.html" id="lien-ref" target="_blank" rel="noopener">Référentiel STP ↗</a></div>
 </div>
 <div class="contenu">
   <div id="note-modele" class="note" style="margin:0 0 10px"></div>
+  <div id="bandeau-sauvegarde"></div>
 
   <div class="carte" id="carte-patient">
     <div class="titre">Covariables du patient (invariantes)</div>
@@ -250,7 +263,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
       </div>
       <div class="carte">
         <div class="titre">Résultats</div>
-        <div class="corps"><div id="reco-stp"></div><div id="qualite-stp"></div><div id="schemas-stp"></div><div class="centre" style="margin-top:8px"><button class="btn petit contour" id="copier-stp" type="button" hidden>Copier le compte-rendu</button> <button class="btn petit contour" id="enregistrer-dossier-2" type="button" hidden>Enregistrer le dossier</button></div><details class="plie" id="plie-stp" hidden><summary>Détails de l’estimation</summary><div class="details" id="details-stp"></div></details></div>
+        <div class="corps"><div id="reco-stp"></div><div id="qualite-stp"></div><div id="schemas-stp"></div><div class="centre" style="margin-top:8px"><button class="btn petit contour" id="copier-stp" type="button" hidden>Copier le compte-rendu</button> <button class="btn petit" id="sauver-stp" type="button" hidden>Sauvegarder l’adaptation</button></div><details class="plie" id="plie-stp" hidden><summary>Détails de l’estimation</summary><div class="details" id="details-stp"></div></details></div>
       </div>
       </div>
     </div>
@@ -279,7 +292,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
       </div>
       <div class="carte">
         <div class="titre">Résultats</div>
-        <div class="corps"><div id="reco-priori"></div><div id="schemas-priori"></div><div class="centre" style="margin-top:8px"><button class="btn petit contour" id="copier-priori" type="button" hidden>Copier le compte-rendu</button></div><details class="plie" id="plie-priori"><summary>Détails de l’estimation</summary><div class="details" id="details-priori"></div></details></div>
+        <div class="corps"><div id="reco-priori"></div><div id="schemas-priori"></div><div class="centre" style="margin-top:8px"><button class="btn petit contour" id="copier-priori" type="button" hidden>Copier le compte-rendu</button> <button class="btn petit" id="sauver-priori" type="button" hidden>Sauvegarder l’adaptation</button></div><details class="plie" id="plie-priori"><summary>Détails de l’estimation</summary><div class="details" id="details-priori"></div></details></div>
       </div>
       <div class="carte">
         <div class="titre">Profil pharmacocinétique a priori</div>
@@ -291,6 +304,8 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
 </div>
 <div class="pied" id="pied"></div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="modal-sauv"><div class="boite etroite"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Adaptations sauvegardées</b><button class="btn petit gris" id="fermer-sauv" type="button">Fermer</button></div><div id="contenu-sauv"></div></div></div>
+<div class="modal" id="modal-nom"><div class="boite etroite"><b>Sauvegarder l’adaptation</b><div class="champ" style="margin-top:10px"><label for="nom-sauv">Nom (ajoute les initiales du patient) :</label><input type="text" id="nom-sauv" autocomplete="off" maxlength="120"></div><div class="note" id="lieu-sauv" style="margin-top:4px"></div><div class="cote" style="margin-top:12px"><button class="btn" id="valider-sauv" type="button">Sauvegarder</button><button class="btn gris" id="annuler-sauv" type="button">Annuler</button></div></div></div>
 <div class="modal" id="modal"><div class="boite"><div style="display:flex;justify-content:space-between;align-items:center"><b id="modal-titre"></b><button class="btn petit gris" id="modal-fermer" type="button">Fermer</button></div><div class="graphe" id="modal-graphe"></div></div></div>
 
 <script>// Moteur pharmacocinétique bayésien (MAP) — reproduit la logique de posologyr pour des modèles linéaires
@@ -2703,7 +2718,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-11-10';
+  var VERSION_APPLI = '2026-12-07';
   function majNoteModele() {
     var id = $('modele').value, m = MODS.filter(function (x) { return x.id === id; })[0];
     $('note-modele').textContent = m ? [m.population, m.verification].filter(Boolean).join(' · ') : 'Chaque modèle vérifié est pondéré selon sa capacité à décrire les concentrations du patient.';
@@ -2716,7 +2731,7 @@ cloxa_CHV2025 <- list(
     else $('pied').textContent = 'Moyenne pondérée de modèles';
   }
   function majMolecule() {
-    var c = mol();
+    var c = mol(); $('bandeau-sauvegarde').innerHTML = '';
     $('lien-ref').href = 'referentiel.html#' + (c.fiche || $('molecule').value);
     majBesoins();
     ['eq-duree', 'n-duree', 'p-duree'].forEach(function (id) { $(id).parentNode.hidden = oral(); });
@@ -3006,18 +3021,24 @@ cloxa_CHV2025 <- list(
     function secours() { var t = el('textarea'); t.value = texte; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('Compte-rendu copié.'); } catch (e) { toast('Copie impossible : sélectionne le texte à la main.', true); } t.remove(); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(function () { toast('Compte-rendu copié.'); }, secours); else secours();
   }
-  $('enregistrer-dossier-2').addEventListener('click', function () { $('enregistrer-dossier').click(); });
   $('copier-stp').addEventListener('click', function () { if (etat.resultatsStp) copier(compteRenduStp()); });
   $('copier-priori').addEventListener('click', function () { if (etat.resultatsPriori) copier(compteRenduPriori()); });
 
   // ---------- Dossier : enregistrer / ouvrir (fichier .json sur l'ordinateur, rien n'est envoyé) ----------
   var CHAMPS_DOSSIER = ['age', 'poids', 'taille', 'albumine', 'pf', 'temp', 'n-duree', 'n-dose-date', 'n-dose-heure', 'n-plvt-date', 'n-plvt-heure', 'n-dose-temps', 'n-plvt-temps', 'eq-dose', 'eq-intervalle', 'eq-nb', 'eq-duree'];
-  $('enregistrer-dossier').addEventListener('click', function () {
-    var cv = $('cible-stp-val');
-    var dossier = { format: 'dossier-posologie', version: 1, molecule: $('molecule').value, modele: $('modele').value, mode: etat.mode, ref: etat.ref,
+  var CHAMPS_PRIORI = ['p-cov', 'p-duree', 'p-freq', 'p-temps'];
+  function ongletActif() { var o = document.querySelector('.onglet.actif'); return o ? o.dataset.onglet : 'stp'; }
+  // Toute la saisie (STP et a priori), sans les résultats
+  function dossierActuel() {
+    var cv = $('cible-stp-val'), cp = $('cible-priori-val');
+    var dossier = { format: 'dossier-posologie', version: 2, molecule: $('molecule').value, modele: $('modele').value, mode: etat.mode, ref: etat.ref,
       sexe: etat.sexe, binaires: etat.binaires, eq: etat.eq, lignes: etat.lignes.filter(function (l) { return !estVide(l); }),
-      objectif: etat.objectif.stp, cible: cv ? cv.value : '', champs: {} };
-    CHAMPS_DOSSIER.forEach(function (id) { dossier.champs[id] = $(id).value; });
+      objectif: etat.objectif.stp, cible: cv ? cv.value : '', objectifPriori: etat.objectif.priori, ciblePriori: cp ? cp.value : '', onglet: ongletActif(), champs: {} };
+    CHAMPS_DOSSIER.concat(CHAMPS_PRIORI).forEach(function (id) { dossier.champs[id] = $(id).value; });
+    return JSON.parse(JSON.stringify(dossier));
+  }
+  $('enregistrer-dossier').addEventListener('click', function () {
+    var dossier = dossierActuel();
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(dossier, null, 1)], { type: 'application/json' }));
     a.download = 'Dossier_' + mol().libelle.replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
     toast('Dossier enregistré (aucune donnée nominative).');
@@ -3026,7 +3047,7 @@ cloxa_CHV2025 <- list(
   $('fichier-dossier').addEventListener('change', function () {
     var f = this.files[0]; if (!f) return;
     var lecteur = new FileReader();
-    lecteur.onload = function () { try { ouvrirDossier(JSON.parse(lecteur.result)); } catch (e) { toast('Fichier illisible : ' + e.message, true); } };
+    lecteur.onload = function () { try { var o = JSON.parse(lecteur.result); if (o && o.resultats) reprendreAdaptation(o); else ouvrirDossier(o); } catch (e) { toast('Fichier illisible : ' + e.message, true); } };
     lecteur.readAsText(f);
   });
   function ouvrirDossier(o) {
@@ -3039,16 +3060,233 @@ cloxa_CHV2025 <- list(
     etat.sexe = o.sexe === 'F' || o.sexe === 'H' ? o.sexe : null; document.querySelectorAll('[data-sexe]').forEach(function (x) { x.classList.toggle('actif', x.dataset.sexe === etat.sexe); });
     Object.keys(etat.binaires).forEach(function (k) { var v = o.binaires ? o.binaires[k] : null; etat.binaires[k] = v === 1 || v === 0 ? v : null; });
     document.querySelectorAll('[data-binaire]').forEach(function (x) { x.classList.toggle('actif', etat.binaires[x.dataset.binaire] != null && +x.dataset.val === etat.binaires[x.dataset.binaire]); }); majChoix();
-    Object.keys(o.champs || {}).forEach(function (id) { if ($(id) && CHAMPS_DOSSIER.indexOf(id) >= 0) $(id).value = o.champs[id]; });
+    Object.keys(o.champs || {}).forEach(function (id) { if ($(id) && CHAMPS_DOSSIER.concat(CHAMPS_PRIORI).indexOf(id) >= 0) $(id).value = o.champs[id]; });
     etat.ref = o.ref || null; etat.eq = o.eq || null;
     etat.lignes = (o.lignes || []).map(function (l) { var n = ligneVide(); Object.keys(n).forEach(function (k) { if (l[k] != null) n[k] = String(l[k]); }); if (l.equilibre) n.equilibre = true; return n; });
     if (etat.eq) { var q = etat.eq; $('zone-eq').hidden = false; majSigneEq(); $('eq-info').textContent = q.n + ' doses de ' + q.dose + ' mg espacées de ' + q.tau + ' h (de ' + (-q.n * q.tau) + ' h à ' + (-q.tau) + ' h)'; }
     etat.objectif.stp = ['Concentration', 'CMI', 'Probabiliste'].indexOf(o.objectif) >= 0 && (o.objectif === 'Concentration' || mol().cmiDefaut) ? o.objectif : 'Concentration';
     document.querySelectorAll('[data-objectif="stp"] button').forEach(function (b) { b.classList.toggle('actif', b.dataset.val === etat.objectif.stp); });
+    if (o.objectifPriori) {
+      etat.objectif.priori = ['Concentration', 'CMI', 'Probabiliste'].indexOf(o.objectifPriori) >= 0 && (o.objectifPriori === 'Concentration' || mol().cmiDefaut) ? o.objectifPriori : 'Concentration';
+      document.querySelectorAll('[data-objectif="priori"] button').forEach(function (b) { b.classList.toggle('actif', b.dataset.val === etat.objectif.priori); });
+    }
     majCibles(); if ($('cible-stp-val') && o.cible != null) $('cible-stp-val').value = o.cible;
+    if ($('cible-priori-val') && o.ciblePriori != null && o.objectifPriori) $('cible-priori-val').value = o.ciblePriori;
     dessinerTableau(); majClcg(); invalider();
     toast('Dossier ouvert : ' + mol().libelle + '. Clique sur Calculer.');
   }
+
+  // ---------- Adaptations sauvegardées (saisie + compte-rendu des résultats) ----------
+  // Chrome/Edge : fichiers .json dans un dossier choisi une fois par poste (dossier partagé du labo) ; sinon : ce navigateur (IndexedDB).
+  // Rien n'est envoyé sur internet.
+  var AVEC_DOSSIER = typeof window.showDirectoryPicker === 'function';
+  function z2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateFr(t, heure) { var x = new Date(t); return z2(x.getDate()) + '/' + z2(x.getMonth() + 1) + '/' + x.getFullYear() + (heure ? ' à ' + z2(x.getHours()) + 'h' + z2(x.getMinutes()) : ''); }
+  function sansVersion(t) { return String(t || '').split('\n').filter(function (l) { return !/^Outil d’adaptation posologique, version/.test(l); }).join('\n'); }
+  function instantane(nom) {
+    var o = dossierActuel();
+    o.nom = nom; o.sauvegarde = new Date().toISOString(); o.versionAppli = VERSION_APPLI;
+    o.resultats = { stp: etat.resultatsStp ? compteRenduStp() : null, priori: etat.resultatsPriori ? compteRenduPriori() : null };
+    // réglages d'affichage des résultats (schémas cochés, autres intervalles, intervalle libre, dose testée, durée de simulation…)
+    function choix(S) { var r = {}; CLES_AFFICHAGE.forEach(function (k) { if (S && S[k] != null) r[k] = S[k]; }); return r; }
+    o.affichage = { stp: choix(etat), priori: choix(etat.schPriori), cases: {} };
+    CASES_GRAPHE.forEach(function (id) { o.affichage.cases[id] = $(id).checked; });
+    return JSON.parse(JSON.stringify(o));
+  }
+  var CLES_AFFICHAGE = ['schemasVus', 'testVus', 'plusIntervalles', 'intervallePerso', 'tableOuvert', 'testOuvert', 'doseSchemas', 'dureeSchemas', 'prolonge'];
+  var CASES_GRAPHE = ['aff-poursuite', 'aff-eq', 'aff-incert'];
+  // Reprise : saisie remise en place puis résultats recalculés (graphiques et schémas actifs), comparés au compte-rendu enregistré
+  function reprendreAdaptation(o) {
+    if (!o || o.format !== 'dossier-posologie') { toast('Fichier illisible : ce n’est pas une adaptation de l’appli', true); return; }
+    reinitStp(); reinitPriori(); // repartir d'une page vierge (pas de résultats d'un autre patient)
+    ouvrirDossier(o);
+    var R = o.resultats || {}, ecarts = [];
+    function onglet(n) { var b = document.querySelector('.onglet[data-onglet="' + n + '"]'); if (b) b.click(); }
+    [['stp', 'calculer-stp', 'resultatsStp', compteRenduStp], ['priori', 'calculer-priori', 'resultatsPriori', compteRenduPriori]].forEach(function (x) {
+      if (!R[x[0]]) return;
+      onglet(x[0]); $(x[1]).click();
+      var A = o.affichage;
+      if (etat[x[2]] && A) {
+        var S = x[0] === 'stp' ? etat : (etat.schPriori = etat.schPriori || {});
+        CLES_AFFICHAGE.forEach(function (k) { if (A[x[0]] && A[x[0]][k] != null) S[k] = A[x[0]][k]; });
+        if (x[0] === 'stp') CASES_GRAPHE.forEach(function (id) { if (A.cases && A.cases[id] != null) $(id).checked = A.cases[id]; });
+        schemasRendu(x[0]); majProlonge(); (x[0] === 'stp' ? grapheStp : graphePriori)();
+      }
+      if (!etat[x[2]]) ecarts.push(x[0] === 'stp' ? 'STP : recalcul impossible' : 'a priori : recalcul impossible');
+      else if (sansVersion(x[3]()) !== sansVersion(R[x[0]])) ecarts.push(x[0] === 'stp' ? 'STP' : 'a priori');
+    });
+    onglet(o.onglet === 'priori' ? 'priori' : 'stp');
+    var b = $('bandeau-sauvegarde'); b.innerHTML = '';
+    var d = el('div', 'bandeau-sauv');
+    var f = el('button', 'btn petit gris fermer-bandeau', '×'); f.type = 'button'; f.title = 'Masquer'; f.addEventListener('click', function () { b.innerHTML = ''; }); d.appendChild(f);
+    d.appendChild(el('b', null, 'Adaptation « ' + (o.nom || 'sans nom') + ' »'));
+    d.appendChild(document.createTextNode(' — sauvegardée le ' + (o.sauvegarde ? dateFr(o.sauvegarde, true) : '?') + (o.versionAppli ? ' (version de l’appli ' + o.versionAppli + ')' : '') + '. '));
+    var rien = !R.stp && !R.priori;
+    d.appendChild(rien ? el('span', null, 'Aucun résultat enregistré : clique sur Calculer.')
+      : ecarts.length ? el('span', 'alerte', '⚠️ Résultats recalculés différents de ceux enregistrés (' + ecarts.join(', ') + ') : compare avec le compte-rendu enregistré.')
+      : el('span', 'ok', 'Résultats recalculés identiques à ceux enregistrés.'));
+    if (!rien) {
+      var det = el('details', 'plie'); if (ecarts.length) det.open = true;
+      det.appendChild(el('summary', null, 'Compte-rendu enregistré'));
+      det.appendChild(el('pre', null, [R.stp, R.priori].filter(Boolean).join('\n\n')));
+      d.appendChild(det);
+    }
+    b.appendChild(d);
+    toast('Adaptation reprise : ' + (o.nom || mol().libelle));
+  }
+  window.ADAPTATION = { instantane: instantane, reprendre: reprendreAdaptation };
+
+  var STOCK = (function () {
+    function base() {
+      return new Promise(function (ok, ko) {
+        if (!window.indexedDB) { ko(new Error('stockage du navigateur indisponible')); return; }
+        var r = indexedDB.open('posologie-sauvegardes', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('reglages'); r.result.createObjectStore('adaptations', { keyPath: 'fichier' }); };
+        r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+      });
+    }
+    function idb(store, mode, action) {
+      return base().then(function (db) { return new Promise(function (ok, ko) {
+        var t = db.transaction(store, mode), req = action(t.objectStore(store));
+        t.oncomplete = function () { ok(req ? req.result : undefined); }; t.onerror = function () { ko(t.error); }; t.onabort = function () { ko(t.error); };
+      }); });
+    }
+    function dossier() { return AVEC_DOSSIER ? idb('reglages', 'readonly', function (s) { return s.get('dossier'); }).catch(function () { return null; }) : Promise.resolve(null); }
+    function autorise(h, demander) {
+      var opt = { mode: 'readwrite' };
+      return h.queryPermission(opt).then(function (p) { return p === 'granted' || (demander ? h.requestPermission(opt).then(function (q) { return q === 'granted'; }) : false); });
+    }
+    function choisir() {
+      return window.showDirectoryPicker({ id: 'posologie-adaptations', mode: 'readwrite' }).then(function (h) {
+        return idb('reglages', 'readwrite', function (s) { return s.put(h, 'dossier'); }).then(function () { return h; });
+      });
+    }
+    // dossier prêt à l'emploi (null en mode navigateur) ; demande le dossier ou l'autorisation si besoin
+    function pret(demander) {
+      if (!AVEC_DOSSIER) return Promise.resolve(null);
+      return dossier().then(function (h) {
+        if (!h) { if (!demander) throw new Error('aucun dossier'); return choisir(); }
+        return autorise(h, demander).then(function (ok) { if (!ok) { var e = new Error('accès au dossier non autorisé'); e.dossier = h; throw e; } return h; });
+      });
+    }
+    function lister(h) {
+      if (!h) return idb('adaptations', 'readonly', function (s) { return s.getAll(); }).then(function (l) {
+        return (l || []).map(function (o) { return { fichier: o.fichier, nom: o.nom || o.fichier, date: Date.parse(o.sauvegarde) || 0 }; });
+      });
+      var it = h.values(), res = [];
+      function suivant() {
+        return it.next().then(function (x) {
+          if (x.done) return res;
+          var e = x.value;
+          if (e.kind !== 'file' || !/\.json$/i.test(e.name)) return suivant();
+          return e.getFile().then(function (f) { res.push({ fichier: e.name, nom: e.name.replace(/\.json$/i, ''), date: f.lastModified }); return suivant(); });
+        });
+      }
+      return suivant();
+    }
+    function lire(h, fichier) {
+      if (!h) return idb('adaptations', 'readonly', function (s) { return s.get(fichier); });
+      return h.getFileHandle(fichier).then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text(); }).then(JSON.parse);
+    }
+    function existe(h, fichier) {
+      if (!h) return lire(null, fichier).then(function (o) { return !!o; });
+      return h.getFileHandle(fichier).then(function () { return true; }, function () { return false; });
+    }
+    function ecrire(h, fichier, o) {
+      if (!h) { var c = JSON.parse(JSON.stringify(o)); c.fichier = fichier; return idb('adaptations', 'readwrite', function (s) { return s.put(c); }); }
+      return h.getFileHandle(fichier, { create: true }).then(function (fh) { return fh.createWritable(); })
+        .then(function (w) { return w.write(JSON.stringify(o, null, 1)).then(function () { return w.close(); }); });
+    }
+    function supprimer(h, fichier) { return h ? h.removeEntry(fichier) : idb('adaptations', 'readwrite', function (s) { return s.delete(fichier); }); }
+    return { pret: pret, choisir: choisir, lister: lister, lire: lire, existe: existe, ecrire: ecrire, supprimer: supprimer, dossier: dossier };
+  })();
+  function lieuTexte(h) { return h ? 'Dossier « ' + h.name + ' »' : 'Ce navigateur (sur ce poste uniquement)'; }
+
+  // Sauvegarder : nom prérempli (date et molécule), complété par l'utilisateur
+  var ongletASauver = 'stp';
+  function ouvrirSauvegarde(onglet) {
+    ongletASauver = onglet;
+    var n = new Date(), i = $('nom-sauv');
+    i.value = z2(n.getDate()) + '-' + z2(n.getMonth() + 1) + '-' + n.getFullYear() + ' ' + mol().libelle + ' ';
+    $('lieu-sauv').textContent = AVEC_DOSSIER ? '' : 'Enregistrée dans ce navigateur, sur ce poste uniquement (Chrome ou Edge permettent d’utiliser un dossier partagé).';
+    STOCK.dossier().then(function (h) { if (AVEC_DOSSIER) $('lieu-sauv').textContent = h ? 'Enregistrée dans le dossier « ' + h.name + ' ».' : 'Au premier enregistrement, choisis le dossier partagé du labo (une seule fois par poste).'; });
+    $('modal-nom').classList.add('ouvert'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  }
+  $('sauver-stp').addEventListener('click', function () { ouvrirSauvegarde('stp'); });
+  $('sauver-priori').addEventListener('click', function () { ouvrirSauvegarde('priori'); });
+  $('annuler-sauv').addEventListener('click', function () { $('modal-nom').classList.remove('ouvert'); });
+  $('nom-sauv').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('valider-sauv').click(); if (e.key === 'Escape') $('annuler-sauv').click(); });
+  $('valider-sauv').addEventListener('click', function () {
+    var nom = $('nom-sauv').value.replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
+    if (!nom) { toast('Donne un nom à l’adaptation.', true); return; }
+    var fichier = nom + '.json', o = instantane(nom); o.onglet = ongletASauver;
+    STOCK.pret(true).then(function (h) {
+      return STOCK.existe(h, fichier).then(function (deja) {
+        if (deja && !confirm('Une adaptation « ' + nom + ' » existe déjà. La remplacer ?')) return false;
+        return STOCK.ecrire(h, fichier, o).then(function () { return true; });
+      }).then(function (fait) { if (fait) { $('modal-nom').classList.remove('ouvert'); toast('Adaptation sauvegardée : ' + nom + ' (' + lieuTexte(h) + ')'); } });
+    }).catch(function (e) { if (e && e.name === 'AbortError') return; toast('Sauvegarde impossible : ' + (e && e.message || e), true); });
+  });
+
+  // Liste des adaptations sauvegardées
+  function afficherListeSauv(demander) {
+    var z = $('contenu-sauv'); z.innerHTML = ''; z.appendChild(el('div', 'note', 'Chargement…'));
+    STOCK.pret(demander).then(function (h) {
+      return STOCK.lister(h).then(function (l) { dessinerListeSauv(h, l); });
+    }).catch(function (e) {
+      z.innerHTML = '';
+      if (e && e.name === 'AbortError') e = new Error('aucun dossier');
+      var aucun = e && e.message === 'aucun dossier';
+      z.appendChild(el('p', null, aucun ? 'Aucun dossier choisi sur ce poste. Choisis le dossier partagé du labo où ranger les adaptations (une seule fois par poste).'
+        : e && e.dossier ? 'L’appli doit être autorisée à utiliser le dossier « ' + e.dossier.name + ' ».' : 'Liste indisponible : ' + (e && e.message || e)));
+      if (aucun || (e && e.dossier)) {
+        var b = el('button', 'btn', aucun ? 'Choisir le dossier' : 'Autoriser l’accès'); b.type = 'button';
+        b.addEventListener('click', function () { (aucun ? STOCK.choisir().then(function () { afficherListeSauv(true); }) : Promise.resolve(afficherListeSauv(true))).catch(function () {}); });
+        z.appendChild(b);
+      }
+    });
+  }
+  function dessinerListeSauv(h, l) {
+    var z = $('contenu-sauv'); z.innerHTML = '';
+    var haut = el('div', 'cote'); haut.style.alignItems = 'center'; haut.style.marginTop = '8px';
+    var q = el('input'); q.type = 'search'; q.placeholder = 'Rechercher (initiales, molécule, date)…'; q.autocomplete = 'off';
+    haut.appendChild(q); z.appendChild(haut);
+    var info = el('div', 'note'); info.style.marginTop = '4px';
+    info.appendChild(document.createTextNode(lieuTexte(h) + ' · ' + l.length + ' adaptation' + (l.length > 1 ? 's' : '') + ' '));
+    if (AVEC_DOSSIER) { var ch = el('a', null, 'Changer de dossier'); ch.href = '#'; ch.addEventListener('click', function (e) { e.preventDefault(); STOCK.choisir().then(function () { afficherListeSauv(true); }).catch(function () {}); }); info.appendChild(ch); }
+    else info.appendChild(document.createTextNode('(Chrome ou Edge permettent d’utiliser un dossier partagé)'));
+    z.appendChild(info);
+    var liste = el('div', 'liste-sauv'); z.appendChild(liste);
+    l.sort(function (a, b) { return b.date - a.date; });
+    function sa(x) { return String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+    function remplir() {
+      liste.innerHTML = '';
+      var mots = sa(q.value.trim()).split(/\s+/).filter(Boolean);
+      var vus = l.filter(function (x) { var t = sa(x.nom + ' ' + dateFr(x.date)); return mots.every(function (m) { return t.indexOf(m) >= 0; }); });
+      if (!vus.length) { liste.appendChild(el('div', 'note', l.length ? 'Aucune adaptation ne correspond.' : 'Aucune adaptation sauvegardée pour l’instant : le bouton « Sauvegarder l’adaptation » apparaît sous les résultats.')); liste.lastChild.style.padding = '10px 4px'; return; }
+      vus.forEach(function (x) {
+        var r = el('div', 'ligne-sauv');
+        r.appendChild(el('span', 'nom-sauv', x.nom));
+        r.appendChild(el('span', 'date-sauv', x.date ? dateFr(x.date, true) : ''));
+        var o = el('button', 'btn petit', 'Reprendre'); o.type = 'button';
+        o.addEventListener('click', function () {
+          STOCK.lire(h, x.fichier).then(function (d) { $('modal-sauv').classList.remove('ouvert'); reprendreAdaptation(d); })
+            .catch(function (e) { toast('Ouverture impossible : ' + (e && e.message || e), true); });
+        });
+        var s = el('button', 'btn petit contour-rouge', 'Supprimer'); s.type = 'button';
+        s.addEventListener('click', function () {
+          if (!confirm('Supprimer définitivement « ' + x.nom + ' » ?')) return;
+          STOCK.supprimer(h, x.fichier).then(function () { l = l.filter(function (y) { return y !== x; }); dessinerListeSauv(h, l); toast('Adaptation supprimée.'); })
+            .catch(function (e) { toast('Suppression impossible : ' + (e && e.message || e), true); });
+        });
+        r.appendChild(o); r.appendChild(s); liste.appendChild(r);
+      });
+    }
+    q.addEventListener('input', remplir); remplir(); q.focus();
+  }
+  $('btn-sauvegardes').addEventListener('click', function () { $('modal-sauv').classList.add('ouvert'); afficherListeSauv(true); });
+  $('fermer-sauv').addEventListener('click', function () { $('modal-sauv').classList.remove('ouvert'); });
+  ['modal-sauv', 'modal-nom'].forEach(function (id) { $(id).addEventListener('click', function (e) { if (e.target === $(id)) $(id).classList.remove('ouvert'); }); });
 
   // ---------- Objectifs ----------
   document.querySelectorAll('[data-objectif]').forEach(function (g) { g.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () {
@@ -3148,13 +3386,13 @@ cloxa_CHV2025 <- list(
   }
 
   // ---------- Invalidation ----------
-  function afficherConsignesStp() { $('schemas-stp').innerHTML = ''; $('qualite-stp').innerHTML = ''; $('copier-stp').hidden = true; $('enregistrer-dossier-2').hidden = true; afficherConsignesStp2(); }
+  function afficherConsignesStp() { $('schemas-stp').innerHTML = ''; $('qualite-stp').innerHTML = ''; $('copier-stp').hidden = true; $('sauver-stp').hidden = true; afficherConsignesStp2(); }
   function afficherConsignesStp2() { $('reco-stp').innerHTML = '<div class="details" style="min-height:0">' + consignes(true) + '</div>'; $('details-stp').innerHTML = ''; $('plie-stp').hidden = true; }
   function invalider() {
-    if (etat.resultatsStp) { etat.resultatsStp = null; $('schemas-stp').innerHTML = ''; $('qualite-stp').innerHTML = ''; $('plie-stp').hidden = true; $('copier-stp').hidden = true; $('enregistrer-dossier-2').hidden = true; $('details-stp').innerHTML = ''; $('reco-stp').innerHTML = '<div class="perime"><b>⚠️ Paramètres modifiés</b><br>Les résultats précédents ne sont plus valides.<br>Clique sur « Calculer » pour obtenir les nouveaux résultats.</div>'; }
+    if (etat.resultatsStp) { etat.resultatsStp = null; $('schemas-stp').innerHTML = ''; $('qualite-stp').innerHTML = ''; $('plie-stp').hidden = true; $('copier-stp').hidden = true; $('sauver-stp').hidden = true; $('details-stp').innerHTML = ''; $('reco-stp').innerHTML = '<div class="perime"><b>⚠️ Paramètres modifiés</b><br>Les résultats précédents ne sont plus valides.<br>Clique sur « Calculer » pour obtenir les nouveaux résultats.</div>'; }
   }
   function invaliderPriori() {
-    $('copier-priori').hidden = true;
+    $('copier-priori').hidden = true; $('sauver-priori').hidden = true;
     if (etat.resultatsPriori) { etat.resultatsPriori = null; $('schemas-priori').innerHTML = ''; $('details-priori').innerHTML = ''; $('reco-priori').innerHTML = '<div class="perime"><b>⚠️ Paramètres modifiés</b><br>Les résultats précédents ne sont plus valides.<br>Clique sur « Calculer » pour obtenir les nouveaux résultats.</div>'; }
   }
   ['n-duree', 'n-dose-date', 'n-dose-heure', 'n-plvt-date', 'n-plvt-heure', 'n-dose-temps', 'n-plvt-temps'].forEach(function (id) { $(id).addEventListener('input', invalider); });
@@ -3545,7 +3783,7 @@ cloxa_CHV2025 <- list(
       var cl = r.information.filter(function (x) { return x.eta === (r.modele.etaCL || 'CL'); })[0];
       if (cl) av.appendChild(el('div', 'alerte ' + (cl.gain < 0.2 ? 'warn' : 'ok'), 'Les dosages réduisent l’incertitude sur la clairance de ' + Math.round(cl.gain * 100) + ' %' + (cl.gain < 0.2 ? ' : estimation proche de la population.' : '.')));
     });
-    $('details-stp').appendChild(av); $('plie-stp').hidden = false; schemasStp(); $('copier-stp').hidden = false; $('enregistrer-dossier-2').hidden = false;
+    $('details-stp').appendChild(av); $('plie-stp').hidden = false; schemasStp(); $('copier-stp').hidden = false; $('sauver-stp').hidden = false;
     if (R.equilibre) $('reco-stp').innerHTML = '';
     else if (R.sansDose) $('reco-stp').innerHTML = '<div class="reco" style="border-color:var(--rouge)"><h5>RECOMMANDATION POSOLOGIQUE</h5><div class="dose" style="color:var(--rouge)">Pas de nouvelle administration à ' + quand(R.tDose) + '</div>' +
       '<div>Concentration prédite au prélèvement sans nouvelle dose : ' + arr(R.concSansDose, 2) + ' ' + U() + ', déjà au-dessus de la cible (' + arr(R.cible, 2) + ' ' + U() + ').</div>' +
@@ -3705,7 +3943,7 @@ cloxa_CHV2025 <- list(
       (p.V2 != null ? 'Volume périphérique (Vp) : ' + arr(p.V2, 2) + ' L<br>Clairance inter-compartimentale (Q) : ' + arr(p.Q, 2) + ' L/h<br>' : '') +
       parametresSupp(p) + '<span class="demi">' + texteDemi(p, demi) + '</span>' +
       (precis ? '<div class="t">EXPOSITION (AUC 0-24h)</div>AUC estimée : <b style="color:#0066cc">' + arr(FU() * R.dose * freq * (p.Ftot == null ? 1 : p.Ftot) / p.CL, 0) + ' ' + UA() + '</b>' : '');
-    schemasPriori(); graphePriori(); $('copier-priori').hidden = false; toast('Calcul terminé !');
+    schemasPriori(); graphePriori(); $('copier-priori').hidden = false; $('sauver-priori').hidden = false; toast('Calcul terminé !');
   });
   function graphePriori() { var w = Math.max(340, Math.round($('graphe-priori').clientWidth || 520)); dessinerGraphePriori($('graphe-priori'), w, Math.round(Math.max(300, w * 0.85))); }
   function dessinerGraphePriori(zone, W, H) {
@@ -3752,13 +3990,13 @@ cloxa_CHV2025 <- list(
     majCibles(); dessinerTableau(); afficherConsignesStp(); $('graphe-stp').innerHTML = '<div class="note centre" style="padding:80px 0">Aucune donnée à afficher</div>';
   }
   function reinitPriori() {
-    $('copier-priori').hidden = true;
+    $('copier-priori').hidden = true; $('sauver-priori').hidden = true;
     ['p-duree', 'p-freq', 'p-temps', 'p-cov'].forEach(function (id) { $(id).value = ''; }); etat.resultatsPriori = null; etat.objectif.priori = 'Concentration';
     document.querySelectorAll('[data-objectif="priori"] button').forEach(function (b) { b.classList.toggle('actif', b.dataset.val === 'Concentration'); });
     majCibles(); $('details-priori').innerHTML = ''; $('schemas-priori').innerHTML = ''; $('reco-priori').innerHTML = '<div class="details" style="min-height:0">' + consignes(false) + '</div>'; $('graphe-priori').innerHTML = '<div class="note centre" style="padding:80px 0">Aucune donnée à afficher</div>';
   }
   // Tout effacer : patient, tableau STP, équilibre, nouvelle posologie, a priori et résultats (molécule et mode de saisie conservés)
-  function toutEffacer() { plierDonnees(false); effacerPatient(); reinitStp(); reinitPriori(); heuresParDefaut(); toast('Toutes les données sont effacées.'); }
+  function toutEffacer() { $('bandeau-sauvegarde').innerHTML = ''; plierDonnees(false); effacerPatient(); reinitStp(); reinitPriori(); heuresParDefaut(); toast('Toutes les données sont effacées.'); }
   $('tout-effacer').addEventListener('click', toutEffacer);
   // Effacer de « Nouvelle posologie à estimer » : uniquement cette carte et les résultats (patient et tableau conservés)
   $('effacer-stp').addEventListener('click', function () {
