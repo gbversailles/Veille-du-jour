@@ -341,6 +341,14 @@ details.classe > summary .nb{font-weight:500;margin-left:6px;letter-spacing:0}
     CLES.forEach(function (c) { var r = extraireCle(m, c[1]); if (r) trouves.push([c[0], r.valeur, r.contexte]); });
     return trouves;
   }
+  // Date de mise à jour du référentiel : fiche créée ou modifiée le plus récemment, ou dernière modification de cette page
+  var VERSION_PAGE = '2026-12-07';
+  function dateMaj() {
+    var d = VERSION_PAGE;
+    donnees.molecules.forEach(function (m) { [m.maj, m.cree].forEach(function (x) { if (/^\d{4}-\d{2}-\d{2}/.test(x || '') && x.slice(0, 10) > d) d = x.slice(0, 10); }); });
+    var p = d.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return (+p[2]) + ' ' + mois[+p[1] - 1] + ' ' + p[0];
+  }
   function el(tag, cls, texte) { var e = document.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; return e; }
   function sansAccent(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function texteRecherche(m) { return sansAccent([m.nom].concat(m.marques || [], [m.classe]).join(' ')); }
@@ -950,7 +958,7 @@ details.classe > summary .nb{font-weight:500;margin-left:6px;letter-spacing:0}
         if (c && !x.maj) Object.keys(c).forEach(function (k) { x[k] = c[k]; });
       });
     } catch (e) {}
-    document.getElementById('compte').textContent = donnees.molecules.length + ' molécules · source : ' + (donnees.source || '');
+    document.getElementById('compte').textContent = donnees.molecules.length + ' molécules · source : ' + (donnees.source || '') + ' · mis à jour le ' + dateMaj();
     afficherListe();
     if (location.hash) ouvrir(location.hash.slice(1)); else afficherFiche();
   }).catch(function () {
