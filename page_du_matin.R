@@ -989,7 +989,8 @@ cache_veille <- tryCatch(if (file.exists(fichier_cache)) readRDS(fichier_cache) 
 # et que les réglages n'ont pas changé depuis
 empreinte_reglages <- if (file.exists("reglages.txt")) unname(tools::md5sum("reglages.txt")) else ""
 reprendre_veille <- !is.null(cache_veille) && identical(cache_veille$jour, format(Sys.Date())) &&
-  identical(cache_veille$version, 2) && identical(si_null(cache_veille$reglages, ""), empreinte_reglages)
+  identical(cache_veille$version, 2) && identical(si_null(cache_veille$reglages, ""), empreinte_reglages) &&
+  length(cache_veille$donnees$veille_principal) > 0
 if (reprendre_veille) {
   for (nom in names(cache_veille$donnees)) assign(nom, cache_veille$donnees[[nom]])
   message("Veille reprise de la mise à jour de ", cache_veille$heure, " (calculée une fois par jour)")
@@ -1005,7 +1006,10 @@ if (reprendre_veille) {
     s <- get_json(paste0(pm, "esearch.fcgi"), list(db = "pubmed", term = requete_pubmed, reldate = 7,
                   datetype = "edat", retmax = 120, retmode = "json", sort = "pub_date"))
     ids <- unlist(s$esearchresult$idlist)
-    if (!length(ids)) list() else {
+    # Une semaine de PubMed sans aucun article n'arrive pas : c'est une réponse vide ou en erreur
+    # (maintenance nocturne du NCBI). On ne garde pas ce résultat, pour réessayer à la génération suivante.
+    if (!length(ids)) stop("aucun identifiant renvoyé (", si_null(s$esearchresult$ERROR, si_null(s$esearchresult$count, "réponse vide")), ")")
+    {
       xml <- get_texte(paste0(pm, "efetch.fcgi"), list(db = "pubmed", id = paste(ids, collapse = ","), retmode = "xml"))
       blocs <- regmatches(xml, gregexpr("(?s)<PubmedArticle>.*?</PubmedArticle>", xml, perl = TRUE))[[1]]
       lapply(blocs, function(b) {
@@ -1025,7 +1029,7 @@ if (reprendre_veille) {
       })
     }
   }, error = function(e) { message("PubMed indisponible : ", conditionMessage(e)); NULL })
-  pubmed_ok <- !is.null(articles)
+  pubmed_ok <- !is.null(articles) && length(articles) > 0
   articles <- Filter(function(a) nzchar(a$pmid) && nzchar(a$titre), si_null(articles, list()))
   message(length(articles), " articles PubMed trouvés")
 
