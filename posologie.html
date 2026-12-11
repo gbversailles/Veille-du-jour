@@ -112,7 +112,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.ouvert{display:flex}
 .entete-choix .champ-sauv{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end}
-.mot-cov{font-weight:700}.cov-CREAT .mot-cov{color:#6f42c1}.cov-CLCR .mot-cov{color:#0b7285}
+.lib-cov.cov-CREAT{color:#6f42c1;font-weight:700}.lib-cov.cov-CLCR{color:#0a3a8c;font-weight:700}
 .alerte-cov{font-size:11.5px;color:#9c5700;margin-top:2px}
 .lib-court{display:none}@media (max-width:700px){.lib-long{display:none}.lib-court{display:inline}}
 .modal .boite.etroite{width:min(640px,96vw)}
@@ -2727,7 +2727,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11 16:50';
+  var VERSION_APPLI = '2026-12-11 17:00';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
@@ -2751,11 +2751,8 @@ cloxa_CHV2025 <- list(
     $('clcg').parentNode.hidden = !calc.length;
     $('note-patient').textContent = calc.length ? 'Ces paramètres servent au calcul ' + calc.map(function (x) { return x[1]; }).join(', ') + (c.covariable.cle === 'CREAT' ? ', avec la créatinine de chaque ligne du tableau.' : '.') : 'Covariables du modèle, supposées constantes pendant le traitement.';
     majClcg();
-    var PASTILLES = { CREAT: ['Créatinine', ' sérique (µmol/L) :'], CLCR: ['Clairance', ' de la créatinine (mL/min) :'] }, pc = PASTILLES[c.covariable.cle];
-    document.querySelectorAll('.lib-cov').forEach(function (l) {
-      if (pc) { l.innerHTML = ''; l.appendChild(el('span', 'mot-cov', pc[0])); l.appendChild(document.createTextNode(pc[1])); } else l.textContent = c.covariable.libelle + ' :';
-      ['cov-CREAT', 'cov-CLCR'].forEach(function (k) { l.parentNode.classList.toggle(k, k === 'cov-' + c.covariable.cle); });
-    });
+    // créatinine et clairance de couleurs différentes (toute la phrase) pour ne pas saisir l'une à la place de l'autre
+    document.querySelectorAll('.lib-cov').forEach(function (l) { l.textContent = c.covariable.libelle + ' :'; ['cov-CREAT', 'cov-CLCR'].forEach(function (k) { l.classList.toggle(k, k === 'cov-' + c.covariable.cle); }); });
     ['d-cov', 'c-cov', 'p-cov'].forEach(verifierCov);
     ['d-cov', 'c-cov', 'p-cov'].forEach(function (id) { $(id).parentNode.hidden = sansCov(); }); majPlaceholders();
     $('lib-conc').textContent = 'Concentration (' + U() + ') :';
