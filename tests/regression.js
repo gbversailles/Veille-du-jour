@@ -54,10 +54,12 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
   for (const [t,c] of concs) { val('c-temps',t); val('c-conc',c); $('ajouter-conc').click(); } val('cible-stp-val',cible); $('calculer-stp').click(); return P; }
 { const {D,$}=cefo([[24.5,8]],25), coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked);
   ok(coches.length===1 && /la plus proche/.test($('schemas-stp').textContent) && [...D.querySelectorAll('#schemas-stp tr.ecarte')].every(x=>x.hidden), 'une seule proposition tracée par défaut, schémas non retenus repliés'); }
-{ const {D,$}=cefo([[24.5,8]],69), enc=D.querySelector('#schemas-stp .reco');
+{ const {D,$}=cefo([[24.5,8]],78), enc=D.querySelector('#schemas-stp .reco');
   ok(/Schéma le plus proche/.test(enc.textContent) && /rouge/.test(enc.style.borderColor) && !/dose max/.test(enc.textContent), 'aucun schéma retenu : le plus proche affiché (administrable, non toxique), encadré rouge'); }
 { const {D,$}=cefo([[9.5,60],[15.5,3]],25), enc=D.querySelector('#schemas-stp .reco');
   ok(/Estimation non fiable/.test(enc.textContent) && /rouge/.test(enc.style.borderColor), 'concentrations éloignées de la prédiction : estimation signalée non fiable'); }
+{ const {D}=cefo([[24.5,8]],69), enc=D.querySelector('#schemas-stp .reco').textContent;
+  ok(/8000 mg \/ 24 h/.test(enc) && /un peu sous la cible/.test(enc) && !/Aucun schéma/.test(enc), 'céfotaxime cible 69 : 8 g/24 h retenu, signalé un peu sous la cible'); }
 { const {$}=cefo([[24.5,8]],25); ok(!/non fiable/.test($('schemas-stp').textContent), 'ajustement correct : pas d’alerte de fiabilité'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
