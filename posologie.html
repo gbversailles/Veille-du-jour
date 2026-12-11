@@ -36,8 +36,8 @@ details.plie>.details{margin-top:8px}
 .carte>.corps{padding:14px 16px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
 input,select{width:100%;border:1px solid #ced4da;border-radius:4px;padding:6px 8px;font:inherit;font-size:14px;background:#fff;color:var(--texte)}
-input.date,input.heure{border:2px solid #000;font-weight:600}
-.section.deja input.date,.section.deja input.heure{border:1px solid #ced4da;font-weight:400}
+input.date,input.heure{border:1.5px solid #e8a0a6;background:#fffafa}
+.section.deja input.date,.section.deja input.heure,input.date.modifie,input.heure.modifie{border:1px solid #ced4da;background:#fff}
 .requis input:placeholder-shown,.requis.vide input{border:1.5px solid #e8a0a6;background:#fffafa}
 .requis.rempli input:placeholder-shown{border:1px solid #ced4da;background:#fff}
 .groupe.a-choisir .bascule{border:1.5px solid #e8a0a6;background:#fffafa}
@@ -112,6 +112,10 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.ouvert{display:flex}
 .entete-choix .champ-sauv{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end}
+.pastille-cov{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;letter-spacing:.03em;margin-right:4px}
+.cov-CREAT .pastille-cov{background:#6f42c1}.cov-CLCR .pastille-cov{background:#0b7285}
+.cov-CREAT input{border-left:4px solid #6f42c1 !important}.cov-CLCR input{border-left:4px solid #0b7285 !important}
+.alerte-cov{font-size:11.5px;color:#9c5700;margin-top:2px}
 .lib-court{display:none}@media (max-width:700px){.lib-long{display:none}.lib-court{display:inline}}
 .modal .boite.etroite{width:min(640px,96vw)}
 .liste-sauv{margin-top:10px;max-height:60vh;overflow:auto;border-top:1px solid #eee}
@@ -2725,7 +2729,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11 16:20';
+  var VERSION_APPLI = '2026-12-11 16:40';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
@@ -2749,7 +2753,12 @@ cloxa_CHV2025 <- list(
     $('clcg').parentNode.hidden = !calc.length;
     $('note-patient').textContent = calc.length ? 'Ces paramètres servent au calcul ' + calc.map(function (x) { return x[1]; }).join(', ') + (c.covariable.cle === 'CREAT' ? ', avec la créatinine de chaque ligne du tableau.' : '.') : 'Covariables du modèle, supposées constantes pendant le traitement.';
     majClcg();
-    document.querySelectorAll('.lib-cov').forEach(function (l) { l.textContent = c.covariable.libelle + ' :'; });
+    var PASTILLES = { CREAT: ['CRÉATININE', ' sérique (µmol/L) :'], CLCR: ['CLAIRANCE', ' de la créatinine (mL/min) :'] }, pc = PASTILLES[c.covariable.cle];
+    document.querySelectorAll('.lib-cov').forEach(function (l) {
+      if (pc) { l.innerHTML = ''; l.appendChild(el('span', 'pastille-cov', pc[0])); l.appendChild(document.createTextNode(pc[1])); } else l.textContent = c.covariable.libelle + ' :';
+      ['cov-CREAT', 'cov-CLCR'].forEach(function (k) { l.parentNode.classList.toggle(k, k === 'cov-' + c.covariable.cle); });
+    });
+    ['d-cov', 'c-cov', 'p-cov'].forEach(verifierCov);
     ['d-cov', 'c-cov', 'p-cov'].forEach(function (id) { $(id).parentNode.hidden = sansCov(); }); majPlaceholders();
     $('lib-conc').textContent = 'Concentration (' + U() + ') :';
     var ic = colonnes().map(function (x) { return x[0]; }).indexOf('suppl') + 1;
@@ -2764,6 +2773,15 @@ cloxa_CHV2025 <- list(
     majModeles(); majBesoins(); dessinerTableau(); majCibles(); invalider(); majClcg(); majProlonge();
     afficherConsignesStp(); $('details-priori').innerHTML = ''; $('schemas-priori').innerHTML = ''; $('reco-priori').innerHTML = '<div class="details" style="min-height:0">' + consignes(false) + '</div>';
   }
+  // Créatinine saisie à la place d'une clairance (ou l'inverse) : avertissement sous le champ, non bloquant
+  function verifierCov(id) {
+    var i = $(id), c = mol(), v = nb(i.value), msg = '';
+    if (c.covariable.cle === 'CREAT' && v > 0 && v < 35) msg = 'Valeur basse pour une créatinine en µmol/L : est-ce une clairance, ou une créatinine en mg/L ?';
+    if (c.covariable.cle === 'CLCR' && v > 180) msg = 'Valeur élevée pour une clairance en mL/min : est-ce une créatinine en µmol/L ?';
+    var n = i.parentNode.querySelector('.alerte-cov'); if (!n) { n = el('div', 'alerte-cov'); i.parentNode.appendChild(n); }
+    n.textContent = msg; n.hidden = !msg;
+  }
+  ['d-cov', 'c-cov', 'p-cov'].forEach(function (id) { $(id).addEventListener('input', function () { verifierCov(id); }); });
   $('molecule').addEventListener('change', majMolecule);
   $('d-voie').addEventListener('change', majVoieDose);
   $('titre-donnees').addEventListener('click', function () { plierDonnees(!$('corps-donnees').hidden); });
@@ -3501,7 +3519,7 @@ cloxa_CHV2025 <- list(
     var ref = R.res[R.w.indexOf(Math.max.apply(null, R.w))], pRef = M.valeurs(ref.param, R.tPlvt), demi = M.demiVie(ref.modele, pRef), auc = aucDerniers24h(ref, R.d);
     var dj = function (x) { return arr(x, x >= 10 ? 0 : 1) + ' h' + (x > 72 ? ' (' + arr(x / 24, 1) + ' j)' : ''); };
     h += '<div style="font-size:13px;margin-bottom:8px">' +
-      '<b>Demi-vie' + (pRef.V2 != null ? ' terminale' : '') + ' : ' + dj(demi) + '</b> · <b>AUC : ' + arr(auc.v, 0) + ' ' + UA() + '</b>' +
+      '<b>T1/2 : ' + dj(demi) + '</b> · <b>AUC : ' + arr(auc.v, 0) + ' ' + UA() + '</b>' +
       (niv ? '<br><b>Ajustement du modèle : <span style="color:' + niv[1] + '">' + niv[0] + '</span></b> (écart maximal ' + Math.round(emax * 100) + ' %)' : '') + '<br>' +
       obs.map(function (o, k) { return '<span class="note">' + quand(o.t) + ' : observé ' + arr(o.c, 2) + ', prédit ' + arr(ipred[k], 2) + ' ' + U() + ' (' + (ecarts[k] >= 0 ? '+' : '') + Math.round(ecarts[k] * 100) + ' %)</span>'; }).join('<br>') + '</div>';
     z.innerHTML = h;
@@ -3672,14 +3690,15 @@ cloxa_CHV2025 <- list(
     var ecart = stp ? ecartObs(R) : null, nonFiable = ecart != null && ecart > SEUIL_NON_FIABLE, prudence = !nonFiable && ecart != null && ecart > SEUIL_PRUDENCE;
     var avertFiab = nonFiable ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff5f5;color:var(--rouge);font-size:13px;font-weight:600">⚠️ ' + texteNonFiable(ecart) + '</div>'
       : prudence ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff8e6;color:#9c5700;font-size:13px;font-weight:600">⚠️ ' + textePrudence(ecart) + '</div>' : '';
-    var repere = ' <span style="font-size:11.5px;color:#146c43;white-space:nowrap">★ ' + (continuOk ? 'reste en perfusion continue' : memeRythme ? 'même rythme qu’actuellement' : 'la plus proche de la cible') + ' (sur le graphique)</span>';
+    var repere = ' <b style="color:#146c43">*</b>', noteEtoile = '<div class="note" style="margin-top:2px"><b style="color:#146c43">*</b> tracée sur le graphique</div>';
+    R.etoile = meilleur && (ok.length > 1 || (!ok.length && !delai)) ? meilleur.key : null;
     if (delai && vusParDefaut) S.schemasVus = {}; // aminosides : la proposition est la dose unique, pas un schéma
-    var lignePlusProche = !ok.length && meilleur && !delai ? '<div style="margin:6px 0 2px;font-size:14px">Schéma le plus proche : • ' + ligneOk(meilleur) + ' ' + statutSch(meilleur) + ' <span class="note">(sur le graphique)</span></div>' : '';
+    var lignePlusProche = !ok.length && meilleur && !delai ? '<div style="margin:6px 0 2px;font-size:14px">Schéma le plus proche : • ' + ligneOk(meilleur) + ' ' + statutSch(meilleur) + repere + '</div>' + noteEtoile : '';
     R.plusProche = !ok.length && meilleur && !delai ? { lib: meilleur.continu ? 'perfusion continue' : meilleur.f + ' fois/j', dose: meilleur.prop, continu: meilleur.continu, conc: meilleur.concProp } : null;
     R.nonFiable = nonFiable ? texteNonFiable(ecart) : prudence ? textePrudence(ecart) : null;
     var encadre = '<div class="reco" style="text-align:left;padding:10px 14px;margin-bottom:6px' + (ok.length && !nonFiable ? (prudence ? ';border-color:#e0a800' : '') : ';border-color:var(--rouge)') + '"><h5 style="text-align:center">' + (stp && !R.equilibre ? 'POSOLOGIES À L’ÉQUILIBRE POUR VISER ' : 'POSOLOGIES PROPOSÉES POUR VISER ') + fmt(R.cible) + ' ' + U() + '</h5>' + noteSch +
       avertFiab +
-      (ok.length ? ok.map(function (x) { return '<div style="margin:4px 0;font-size:14px">• ' + ligneOk(x) + (ok.length > 1 && x === meilleur ? repere : '') + '</div>'; }).join('')
+      (ok.length ? ok.map(function (x) { return '<div style="margin:4px 0;font-size:14px">• ' + ligneOk(x) + (ok.length > 1 && x === meilleur ? repere : '') + '</div>'; }).join('') + (ok.length > 1 ? noteEtoile : '')
         : '<div style="color:var(--rouge)">Aucun schéma simple ne place la concentration dans la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (seuilRes != null ? ' avec une résiduelle < ' + seuilRes + ' ' + U() : '') + '.</div>' + lignePlusProche) + delai + memeDose + '</div>';
     // ---- 1. schémas proposés (dose arrondie pour la cible) ----
     var h = encadre + '<details class="plie bloc-schemas"' + (S.tableOuvert ? ' open' : '') + ' id="plie-tab' + sfx + '"><summary>Détail des schémas pour viser ' + fmt(R.cible) + ' ' + U() + (R.equilibre ? '' : ' à l’équilibre') + ' (tous les schémas, choix des courbes)</summary><div style="margin-top:6px"></div>' +
@@ -3730,7 +3749,7 @@ cloxa_CHV2025 <- list(
     var COUL = { f24: '#e8590c', f12: '#d6336c', f8: '#7048e8', f6: '#2f9e44', f4: '#a0522d', f48: '#d6336c', f72: '#7048e8', f36: '#2f9e44', f96: '#0b7285', f120: '#5c940d', f168: '#e8590c', f336: '#d6336c', cont: '#495057' }, l = [];
     (R.schemasGraphe || []).forEach(function (x) {
       if (S.schemasVus && S.schemasVus[x.key] && x.prop > 0) l.push({ key: x.key, f: x.f, continu: x.continu, dureeInt: x.dureeInt, dose: x.prop, couleur: COUL[x.key] || '#868e96', pointille: false,
-        nom: x.continu ? 'Continu ' + arr(x.prop, 0) + ' mg/24 h' : arr(x.prop, 0) + ' mg ' + libIntervalle(24 / x.f) });
+        nom: (x.continu ? 'Continu ' + arr(x.prop, 0) + ' mg/24 h' : arr(x.prop, 0) + ' mg ' + libIntervalle(24 / x.f)) + (R.etoile === x.key ? ' *' : '') });
       if (S.testVus && S.testVus[x.key] && R.doseTest > 0) l.push({ key: x.key, f: x.f, continu: x.continu, dureeInt: x.dureeInt, dose: R.doseTest, couleur: COUL[x.key] || '#868e96', pointille: true,
         nom: 'Test ' + (x.continu ? arr(R.doseTest, 0) + ' mg/24 h' : arr(R.doseTest, 0) + ' mg × ' + x.f + '/j') });
     });
@@ -4090,7 +4109,9 @@ cloxa_CHV2025 <- list(
     majCibles(); $('details-priori').innerHTML = ''; $('schemas-priori').innerHTML = ''; $('reco-priori').innerHTML = '<div class="details" style="min-height:0">' + consignes(false) + '</div>'; $('graphe-priori').innerHTML = '<div class="note centre" style="padding:80px 0">Aucune donnée à afficher</div>';
   }
   // Tout effacer : patient, tableau STP, équilibre, nouvelle posologie, a priori et résultats (molécule et mode de saisie conservés)
-  function toutEffacer() { $('bandeau-sauvegarde').innerHTML = ''; plierDonnees(false); effacerPatient(); reinitStp(); reinitPriori(); heuresParDefaut(); toast('Toutes les données sont effacées.'); }
+  // dates et heures : rappel rose jusqu'à ce qu'on les modifie (ou que le tableau contienne la dose ou la concentration)
+  document.querySelectorAll('input.date,input.heure').forEach(function (i) { ['input', 'change'].forEach(function (ev) { i.addEventListener(ev, function (e) { if (e.isTrusted !== false) i.classList.add('modifie'); }); }); });
+  function toutEffacer() { document.querySelectorAll('input.date,input.heure').forEach(function (i) { i.classList.remove('modifie'); }); $('bandeau-sauvegarde').innerHTML = ''; plierDonnees(false); effacerPatient(); reinitStp(); reinitPriori(); heuresParDefaut(); toast('Toutes les données sont effacées.'); }
   $('tout-effacer').addEventListener('click', toutEffacer);
   // Effacer de « Nouvelle posologie à estimer » : uniquement cette carte et les résultats (patient et tableau conservés)
   $('effacer-stp').addEventListener('click', function () {

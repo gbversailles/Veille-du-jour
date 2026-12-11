@@ -53,7 +53,7 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
   for (const t of [0,8,16]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',180); $('ajouter-dose').click(); }
   for (const [t,c] of concs) { val('c-temps',t); val('c-conc',c); $('ajouter-conc').click(); } val('cible-stp-val',cible); $('calculer-stp').click(); return P; }
 { const {D,$}=cefo([[24.5,8]],25), coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked);
-  ok(coches.length===1 && /la plus proche/.test($('schemas-stp').textContent) && [...D.querySelectorAll('#schemas-stp tr.ecarte')].every(x=>x.hidden), 'une seule proposition tracée par défaut, schémas non retenus repliés'); }
+  ok(coches.length===1 && /tracée sur le graphique/.test($('schemas-stp').textContent) && [...D.querySelectorAll('#schemas-stp tr.ecarte')].every(x=>x.hidden), 'une seule proposition tracée par défaut, schémas non retenus repliés'); }
 { const {D}=cefo([[24.5,8]],78), enc=D.querySelector('#schemas-stp .reco').textContent;
   ok(/7000 mg \/ 24 h/.test(enc) && /2000 mg × 6\/j/.test(enc) && !/dose max|toxique/.test(enc), 'cible inatteignable (au-dessus du seuil toxique) : schémas dans la zone proposés, sans dépasser la dose max'); }
 { const {D,$,val}=page('linezolide_po'); D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="H"]').click(); val('age',40); val('poids',70); val('taille',175);
@@ -67,7 +67,7 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
   D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click()); val('d-temps',0); val('d-dose',5000); val('d-duree',24); val('d-cov',80); $('ajouter-dose').click();
   val('c-temps',24); val('c-conc',60); $('ajouter-conc').click(); val('cible-stp-val',40); $('calculer-stp').click();
   const coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked).map(x=>x.dataset.sch);
-  ok(coches.join()==='cont' && /reste en perfusion continue/.test($('schemas-stp').textContent), 'patient en continu (amoxicilline 5 g/24 h) : la perfusion continue est la proposition tracée'); }
+  ok(coches.join()==='cont' && /\*/.test($('schemas-stp').textContent), 'patient en continu (amoxicilline 5 g/24 h) : la perfusion continue est la proposition tracée'); }
 { const {D}=cefo([[24.5,8]],60), enc=D.querySelector('#schemas-stp .reco').textContent;
   ok(/7000 mg \/ 24 h/.test(enc) && !/un peu sous la cible/.test(enc), 'cible à la borne haute : propositions dans la zone acceptées sous la cible, sans alerte'); }
 { const {$}=cefo([[24.5,8]],25); ok(!/non fiable/.test($('schemas-stp').textContent), 'ajustement correct : pas d’alerte de fiabilité'); }
@@ -79,7 +79,7 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
 { const {D,$,val}=page('vancomycine'); D.querySelector('[data-mode="heures"]').click(); val('poids',75); D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click());
   for (const t of [0,12]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',70); $('ajouter-dose').click(); } val('c-temps',23.5); val('c-conc',8); $('ajouter-conc').click(); $('calculer-stp').click();
   const coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked).map(x=>x.dataset.sch);
-  ok(coches.join()==='f12' && /même rythme/.test($('schemas-stp').textContent), 'patient à 1 g × 2/j : proposition tracée au même intervalle (12 h)'); }
+  ok(coches.join()==='f12' && /\*/.test($('graphe-stp').textContent), 'patient à 1 g × 2/j : proposition tracée au même intervalle (12 h)'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));
