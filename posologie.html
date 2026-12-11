@@ -36,8 +36,10 @@ details.plie>.details{margin-top:8px}
 .carte>.corps{padding:14px 16px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
 input,select{width:100%;border:1px solid #ced4da;border-radius:4px;padding:6px 8px;font:inherit;font-size:14px;background:#fff;color:var(--texte)}
-input.date,input.heure{border:1.5px solid #e8a0a6;background:#fffafa;font-weight:600}
-.section.deja input.date,.section.deja input.heure,input.date.modifie,input.heure.modifie{border:1px solid #ced4da;background:#fff}
+/* dates et heures : cadre épais (rose tant qu'à vérifier, noir ensuite) et libellés en gras */
+input.date,input.heure{border:2px solid #e8a0a6;background:#fffafa;font-weight:600}
+.section.deja input.date,.section.deja input.heure,input.date.modifie,input.heure.modifie{border:2px solid #000;background:#fff}
+.cote.mode-dates label{font-weight:700}
 .requis input:placeholder-shown,.requis.vide input{border:1.5px solid #e8a0a6;background:#fffafa}
 .requis.rempli input:placeholder-shown{border:1px solid #ced4da;background:#fff}
 .groupe.a-choisir .bascule{border:1.5px solid #e8a0a6;background:#fffafa}
@@ -2727,7 +2729,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11 17:00';
+  var VERSION_APPLI = '2026-12-11 17:10';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
