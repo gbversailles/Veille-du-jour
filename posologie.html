@@ -215,7 +215,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
             <div class="cote" style="margin-top:8px">
               <div class="requis"><label>Dose (mg) :</label><input type="text" inputmode="decimal" autocomplete="off" id="eq-dose" placeholder=" "></div>
               <div class="requis"><label>Intervalle (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="eq-intervalle" placeholder=" "></div>
-              <div><label>Nb doses :</label><input type="text" inputmode="decimal" autocomplete="off" id="eq-nb" value="2" min="1"></div>
+              <div><label>Nb doses :</label><input type="text" inputmode="decimal" autocomplete="off" id="eq-nb" value="5" min="1"></div>
               <div class="requis"><label>Durée perf. (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="eq-duree" step="0.1" placeholder=" "></div>
             </div>
             <div class="note" id="eq-info" style="margin-top:6px">Doses supposées données avant T0 pour représenter un patient déjà à l’équilibre.</div>
@@ -247,7 +247,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
           <div class="groupe" data-objectif="stp"><button class="bascule actif" data-val="Concentration" type="button">Concentration</button><button class="bascule" data-val="CMI" type="button">CMI</button><button class="bascule" data-val="Probabiliste" type="button">Probabiliste</button></div>
           <div id="cible-stp"></div>
           <details class="plie" id="plie-precis"><summary>Administration et prélèvement précis (facultatif)</summary>
-            <div class="note" style="margin:4px 0">Sans ces heures, l’appli propose directement les schémas qui atteignent la cible à l’équilibre. Avec, elle calcule en plus la dose à donner à cette heure-là pour viser la cible au prélèvement prévu, en tenant compte des doses déjà reçues.</div>
+            <div class="note" style="margin:4px 0">Section refermée : l’appli propose directement les schémas qui atteignent la cible à l’équilibre. Section ouverte : elle calcule en plus la dose à donner à l’heure de la nouvelle administration pour viser la cible au prélèvement prévu, en tenant compte des doses déjà reçues.</div>
             <div class="champ requis"><label>Durée de perfusion de la nouvelle administration (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="n-duree" step="0.1" placeholder=" "></div>
             <div class="encadre" style="padding:8px">
             <div class="ligne l2" style="gap:8px">
@@ -2720,7 +2720,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-07';
+  var VERSION_APPLI = '2026-12-11';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     $('version-appli').textContent = 'Mise à jour le ' + (+d[2]) + ' ' + mois[+d[1] - 1] + ' ' + d[0]; })();
   function majNoteModele() {
@@ -2947,10 +2947,17 @@ cloxa_CHV2025 <- list(
   function majSigneEq() { $('signe-eq').textContent = $('zone-eq').hidden ? '+' : '−'; }
   $('mettre-equilibre').addEventListener('click', function () {
     var ouvrir = $('zone-eq').hidden; $('zone-eq').hidden = !ouvrir; majSigneEq();
+    if (ouvrir) {
+      // dose et durée de perfusion de l'équilibre préremplies avec la première dose du tableau (à défaut, celle du formulaire)
+      var l0 = etat.lignes.filter(function (l) { return !l.equilibre && nb(l.dose) > 0; }).sort(function (a, b) { return nb(a.t) - nb(b.t); })[0];
+      if (!$('eq-dose').value) $('eq-dose').value = l0 ? l0.dose : $('d-dose').value;
+      if (!$('eq-duree').value && !oral()) $('eq-duree').value = l0 && l0.duree !== '' ? l0.duree : $('d-duree').value;
+      if (!$('eq-nb').value) $('eq-nb').value = 5;
+    }
     if (ouvrir && !etat.eq && $('eq-dose').value && $('eq-intervalle').value && ($('eq-duree').value || oral())) $('eq-ajouter').click();
   });
   $('eq-ajouter').addEventListener('click', function () {
-    var d = nb($('eq-dose').value), tau = nb($('eq-intervalle').value), n = Math.max(1, Math.round(nb($('eq-nb').value) || 2)), du = dureeSaisie('eq-duree');
+    var d = nb($('eq-dose').value), tau = nb($('eq-intervalle').value), n = Math.max(1, Math.round(nb($('eq-nb').value) || 5)), du = dureeSaisie('eq-duree');
     if (!(d > 0 && tau > 0 && (du > 0 || oral()))) { toast('Renseigne la dose, l’intervalle et la durée de perfusion de l’équilibre.', true); return; }
     var t0 = -n * tau, tFin = -tau;
     var premiere = Math.min.apply(null, etat.lignes.filter(function (l) { return !l.equilibre && nb(l.dose) > 0; }).map(function (l) { return nb(l.t); }).filter(isFinite).concat([Infinity]));
@@ -3042,7 +3049,7 @@ cloxa_CHV2025 <- list(
     var cv = $('cible-stp-val'), cp = $('cible-priori-val');
     var dossier = { format: 'dossier-posologie', version: 2, molecule: $('molecule').value, modele: $('modele').value, mode: etat.mode, ref: etat.ref,
       sexe: etat.sexe, binaires: etat.binaires, eq: etat.eq, lignes: etat.lignes.filter(function (l) { return !estVide(l); }),
-      objectif: etat.objectif.stp, cible: cv ? cv.value : '', objectifPriori: etat.objectif.priori, ciblePriori: cp ? cp.value : '', onglet: ongletActif(), champs: {} };
+      objectif: etat.objectif.stp, cible: cv ? cv.value : '', objectifPriori: etat.objectif.priori, ciblePriori: cp ? cp.value : '', onglet: ongletActif(), precis: $('plie-precis').open, champs: {} };
     CHAMPS_DOSSIER.concat(CHAMPS_PRIORI).forEach(function (id) { dossier.champs[id] = $(id).value; });
     return JSON.parse(JSON.stringify(dossier));
   }
@@ -3071,6 +3078,7 @@ cloxa_CHV2025 <- list(
     document.querySelectorAll('[data-binaire]').forEach(function (x) { x.classList.toggle('actif', etat.binaires[x.dataset.binaire] != null && +x.dataset.val === etat.binaires[x.dataset.binaire]); }); majChoix();
     Object.keys(o.champs || {}).forEach(function (id) { if ($(id) && CHAMPS_DOSSIER.concat(CHAMPS_PRIORI).indexOf(id) >= 0) $(id).value = o.champs[id]; });
     etat.ref = o.ref || null; etat.eq = o.eq || null;
+    var ch = o.champs || {}; $('plie-precis').open = o.precis != null ? !!o.precis : !!((o.mode === 'dates' ? ch['n-plvt-date'] : ch['n-plvt-temps']) || '');
     etat.lignes = (o.lignes || []).map(function (l) { var n = ligneVide(); Object.keys(n).forEach(function (k) { if (l[k] != null) n[k] = String(l[k]); }); if (l.equilibre) n.equilibre = true; return n; });
     if (etat.eq) { var q = etat.eq; $('zone-eq').hidden = false; majSigneEq(); $('eq-info').textContent = q.n + ' doses de ' + q.dose + ' mg espacées de ' + q.tau + ' h (de ' + (-q.n * q.tau) + ' h à ' + (-q.tau) + ' h)'; }
     etat.objectif.stp = ['Concentration', 'CMI', 'Probabiliste'].indexOf(o.objectif) >= 0 && (o.objectif === 'Concentration' || mol().cmiDefaut) ? o.objectif : 'Concentration';
@@ -3405,6 +3413,8 @@ cloxa_CHV2025 <- list(
     if (etat.resultatsPriori) { etat.resultatsPriori = null; $('schemas-priori').innerHTML = ''; $('details-priori').innerHTML = ''; $('reco-priori').innerHTML = '<div class="perime"><b>⚠️ Paramètres modifiés</b><br>Les résultats précédents ne sont plus valides.<br>Clique sur « Calculer » pour obtenir les nouveaux résultats.</div>'; }
   }
   ['n-duree', 'n-dose-date', 'n-dose-heure', 'n-plvt-date', 'n-plvt-heure', 'n-dose-temps', 'n-plvt-temps'].forEach(function (id) { $(id).addEventListener('input', invalider); });
+  // ouvrir ou refermer la section change le type de calcul : les résultats affichés ne valent plus s'ils sont de l'autre type
+  $('plie-precis').addEventListener('toggle', function () { if (etat.resultatsStp && !!etat.resultatsStp.equilibre === $('plie-precis').open) invalider(); });
   ['p-duree', 'p-freq', 'p-temps', 'p-cov'].forEach(function (id) { $(id).addEventListener('input', invaliderPriori); });
   function consignes(stp) {
     return '<div style="font-weight:bold;margin-bottom:10px;color:#0066cc;font-size:13px">📋 Pour estimer ' + (stp ? 'la nouvelle posologie' : 'la posologie') + ' :</div><div style="margin-left:15px;line-height:1.8">' +
@@ -3706,7 +3716,7 @@ cloxa_CHV2025 <- list(
     } else { tDose = nb($('n-dose-temps').value); tPlvt = nb($('n-plvt-temps').value); }
     // sans nouvelle administration ni prélèvement : doses à l'équilibre par schéma seulement
     // (la nouvelle administration est préremplie à l'heure du dernier prélèvement : c'est le prélèvement prévu qui décide)
-    var vides = etat.mode === 'dates' ? !$('n-plvt-date').value : $('n-plvt-temps').value === '';
+    var vides = !$('plie-precis').open || (etat.mode === 'dates' ? !$('n-plvt-date').value : $('n-plvt-temps').value === '');
     if (vides) {
       var cibleE = valeurCible('stp'); if (!(cibleE > 0)) { toast('Renseigne l’objectif thérapeutique.', true); return; }
       var tFin = Math.max.apply(null, d.doses.map(function (x) { return x.t + x.duree; }).concat(d.obs.map(function (o) { return o.t; })));
@@ -3720,7 +3730,7 @@ cloxa_CHV2025 <- list(
     $('plie-precis').open = true;
     if (etat.mode === 'dates' && !etat.ref) { toast('Le tableau a été rempli directement : l’appli ne connaît pas la date et l’heure du T0. Pour une administration précise, saisis-la en heures depuis T0 (bouton « Saisie en heures depuis T0 »), ou ajoute la première dose avec le formulaire.', true); return; }
     if (!(duree > 0 || oral())) { toast('Complète la durée de perfusion de la nouvelle administration.', true); return; }
-    if (!isFinite(tDose) || !isFinite(tPlvt)) { toast('Complète la nouvelle administration, ou vide le nouveau prélèvement pour avoir seulement les doses à l’équilibre.', true); return; }
+    if (!isFinite(tDose) || !isFinite(tPlvt)) { toast('Complète la nouvelle administration et le nouveau prélèvement, ou referme « Administration et prélèvement précis » pour avoir seulement les doses à l’équilibre.', true); return; }
     if (tDose >= tPlvt) { toast('Erreur : le prélèvement cible doit être après la nouvelle dose.', true); return; }
     var cible = valeurCible('stp'); if (!(cible > 0)) { toast('Renseigne l’objectif thérapeutique.', true); return; }
     var nouvelle = function (D) { return [{ t: tDose + 0.01, montant: D, duree: duree, voie: VOIE() }]; };
@@ -3810,9 +3820,11 @@ cloxa_CHV2025 <- list(
     s += '<rect x="' + ml + '" y="' + Y(opts.zone[1]) + '" width="' + (W - ml - mr) + '" height="' + (Y(opts.zone[0]) - Y(opts.zone[1])) + '" fill="rgba(76,175,80,.15)" stroke="rgba(76,175,80,.3)"/>';
     var pasY = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].filter(function (p) { return yMax / p <= 8; })[0] || 1000;
     for (var v = 0; v <= yMax; v += pasY) s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#eee"/><text x="' + (ml - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>';
-    var pasT = [2, 4, 6, 12, 24, 48].filter(function (p) { return (tMax - tMin) / p <= 12; })[0] || 96;
-    for (var t = Math.ceil(tMin / pasT) * pasT; t <= tMax; t += pasT) s += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="#f3f3f3"/><text x="' + X(t) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + t + '</text>';
-    s += '<text x="' + ((W + ml) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">Temps (h)</text><text transform="translate(14,' + (H / 2) + ') rotate(-90)" text-anchor="middle">Concentration (' + U() + ')</text>';
+    // graduations lisibles quelle que soit la durée (au plus une tous les ~50 px) ; au-delà de 10 jours, axe en jours
+    var nbMax = Math.max(4, Math.min(12, Math.floor((W - ml - mr) / 50))), enJours = tMax - tMin > 240;
+    var pasT = [2, 4, 6, 12, 24, 48, 72, 168, 336, 672, 1344].filter(function (p) { return (tMax - tMin) / p <= nbMax; })[0] || 2688;
+    for (var t = Math.ceil(tMin / pasT) * pasT; t <= tMax; t += pasT) s += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="#f3f3f3"/><text x="' + X(t) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + (enJours ? t / 24 : t) + '</text>';
+    s += '<text x="' + ((W + ml) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">Temps (' + (enJours ? 'jours' : 'h') + ')</text><text transform="translate(14,' + (H / 2) + ') rotate(-90)" text-anchor="middle">Concentration (' + U() + ')</text>';
     (opts.lignesTox || []).forEach(function (v) { s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(220,53,69,.85)" stroke-dasharray="6 4" stroke-width="1.5"/>'; });
     if (opts.ligneSup) s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(opts.ligneSup) + '" y2="' + Y(opts.ligneSup) + '" stroke="rgba(76,175,80,.8)" stroke-dasharray="3 3" stroke-width="2"/>';
     if (opts.bande) { var b = opts.bande; s += '<polygon fill="rgba(0,102,204,.12)" points="' + b.map(function (x) { return X(x[0]) + ',' + Y(x[2]); }).concat(b.slice().reverse().map(function (x) { return X(x[0]) + ',' + Y(x[1]); })).join(' ') + '"/>'; }
@@ -3831,7 +3843,7 @@ cloxa_CHV2025 <- list(
       var trs = opts.traces.filter(function (x) { return x.pts.length > 1 && t >= x.pts[0][0] && t <= x.pts[x.pts.length - 1][0]; });
       if (!trs.length) { bulle.style.display = 'none'; return; }
       // toutes les courbes présentes à cet instant, avec leur couleur
-      bulle.innerHTML = '<b>' + arr(t, 1) + ' h</b>' + trs.map(function (tr) {
+      bulle.innerHTML = '<b>' + arr(t, 1) + ' h' + (Math.abs(t) >= 72 ? ' (' + arr(t / 24, 1) + ' j)' : '') + '</b>' + trs.map(function (tr) {
         var p = tr.pts.reduce(function (a, b) { return Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a; });
         return '<br><span style="display:inline-block;width:10px;height:3px;background:' + tr.couleur + ';vertical-align:middle;margin-right:5px"></span>' + tr.nom + ' : <b>' + arr(p[1], p[1] >= 10 ? 1 : 2) + '</b> ' + U();
       }).join('');
@@ -3848,13 +3860,15 @@ cloxa_CHV2025 <- list(
     var ajout = etat.prolonge || 0;
     var intervalle = intervalleSchema(R), nbN = R.equilibre ? 0 : (intervalle >= 8 ? 3 : 5) + Math.ceil(ajout / intervalle), nouvelles = [];
     for (var k = 0; k < nbN; k++) nouvelles.push({ t: R.tDose + 0.01 + k * intervalle, montant: R.dose, duree: R.duree, voie: VOIE() });
-    var tout = d.doses.concat(nouvelles);
     var tMin = affEq ? Math.min(0, d.doses[0].t) : 0, tMax = R.equilibre ? R.tDose + 24 + ajout : R.tDose + 0.01 + nbN * intervalle;
     // schémas cochés dans le tableau : simulés sur 72 h à partir de la nouvelle administration (ou de la fin des données)
     var vus = courbesSchemas(R, etat);
     var t0s = R.tDose + (R.equilibre ? 0 : 0.01);
     var actu = $('aff-poursuite').checked ? posologieActuelle(d.doses) : null;
     if (vus.length || actu) tMax = Math.max(tMax, t0s + ajout + Math.max.apply(null, [72].concat(vus.map(function (x) { return 3 * 24 / x.f; }))));
+    // la nouvelle posologie continue jusqu'au bout du graphique (sinon elle retombe à zéro quand des schémas allongent l'axe)
+    if (!R.equilibre) for (var k3 = nbN; R.tDose + 0.01 + k3 * intervalle < tMax; k3++) nouvelles.push({ t: R.tDose + 0.01 + k3 * intervalle, montant: R.dose, duree: R.duree, voie: VOIE() });
+    var tout = d.doses.concat(nouvelles);
     var grille = []; for (var i = 0; i <= 500; i++) grille.push(tMin + (tMax - tMin) * i / 500);
     grille = grille.concat(d.doses.map(function (x) { return x.t + x.duree; }), nouvelles.map(function (x) { return x.t + x.duree; })).filter(function (t) { return t >= tMin && t <= tMax; }).sort(function (a, b) { return a - b; });
     var conc = grille.map(function () { return 0; });
@@ -3876,11 +3890,13 @@ cloxa_CHV2025 <- list(
       traceActu = { nom: 'Poursuite de la posologie actuelle (' + (actu.continu ? arr(actu.debit * 24, 0) + ' mg/24 h' : arr(actu.der.montant, 0) + ' mg toutes les ' + arr(actu.tau, 1) + ' h') + ')', couleur: '#0066cc', pointille: true,
         pts: courbe(dsA, actu.continu ? actu.debut : actu.der.t) };
     }
+    // mode précis : évolution sans la nouvelle administration (comme la courbe grise du mode « schémas à l'équilibre »)
+    var traceSans = !R.equilibre && R.dose > 0 ? { nom: 'Sans nouvelle dose', couleur: '#adb5bd', pointille: true, epaisseur: 1.5, pts: courbe([], R.tDose) } : null;
     var traces = [
       { nom: 'Phase d’équilibre', couleur: '#adb5bd', pts: pts.filter(function (p) { return p[0] < 0; }), pointille: true },
       { nom: 'Cinétique estimée (STP)', couleur: '#0066cc', pts: pts.filter(function (p) { return p[0] >= 0 && p[0] <= R.tDose + 0.01; }) },
       { nom: R.equilibre ? 'Sans nouvelle dose' : 'Nouvelle posologie', couleur: R.equilibre ? '#adb5bd' : '#17a2b8', pts: pts.filter(function (p) { return p[0] >= R.tDose; }) }
-    ].concat(traceActu ? [traceActu] : []).concat(vus.map(function (x) { return { nom: x.nom, couleur: x.couleur, pts: x.pts, epaisseur: 1.5, pointille: x.pointille }; }));
+    ].concat(traceSans ? [traceSans] : []).concat(traceActu ? [traceActu] : []).concat(vus.map(function (x) { return { nom: x.nom, couleur: x.couleur, pts: x.pts, epaisseur: 1.5, pointille: x.pointille }; }));
     var bande = null;
     if ($('aff-incert').checked) {
       var courbes = [];
@@ -3898,6 +3914,7 @@ cloxa_CHV2025 <- list(
     if (opts.ligneSup) leg.push(['rgba(76,175,80,.9)', 'Cible max. continu (' + c.ymaxContinu + ' ' + U() + ')']);
     if (bande) leg.push(['rgba(0,102,204,.3)', 'Incertitude à 90 %']);
     if (traceActu) leg.splice(2, 0, ['#0066cc', 'Poursuite actuelle (pointillés)']);
+    if (traceSans) leg.splice(leg.map(function (l) { return l[1]; }).indexOf('Nouvelle posologie') + 1, 0, ['#adb5bd', 'Sans nouvelle dose (pointillés)']);
     vus.forEach(function (x) { leg.push([x.couleur, x.nom + (x.pointille ? ' (pointillés)' : '')]); });
     opts.lignesTox.forEach(function (v) { leg.push(['rgba(220,53,69,.85)', 'Seuil toxique (' + v + ' ' + U() + ')']); });
     if (R.equilibre) leg = leg.filter(function (l) { return l[1] !== 'Nouveau prélèvement'; }).map(function (l) { return l[1] === 'Nouvelle posologie' ? ['#adb5bd', 'Sans nouvelle dose'] : l; });
@@ -3958,7 +3975,7 @@ cloxa_CHV2025 <- list(
   function dessinerGraphePriori(zone, W, H) {
     var R = etat.resultatsPriori; if (!R) return; var c = mol(), S = etat.schPriori || {};
     var vus = courbesSchemas(R, S);
-    var tMax = Math.max(R.precis ? R.tPlvt + 24 : 0, vus.length ? 72 : 48) + (S.prolonge || 0), grille = []; for (var i = 0; i <= 500; i++) grille.push(tMax * i / 500);
+    var tMax = Math.max(R.precis ? Math.max(R.tPlvt + 24, 3 * R.ii) : 0, vus.length ? Math.max.apply(null, [72].concat(vus.map(function (x) { return x.continu ? 0 : 3 * 24 / x.f; }))) : 48) + (S.prolonge || 0), grille = []; for (var i = 0; i <= 500; i++) grille.push(tMax * i / 500);
     function moy(ds, g) { var v = g.map(function () { return 0; }); R.res.forEach(function (r, j) { M.simuler(r.modele, r.param, ds, g).forEach(function (x, k) { v[k] += R.w[j] * x; }); }); return v; }
     var traces = [], leg = [['rgba(76,175,80,.6)', 'Zone cible']], tout = [];
     if (R.precis) {
@@ -3995,7 +4012,7 @@ cloxa_CHV2025 <- list(
     $('d-voie').value = 'PO'; majVoieDose();
     etat.lignes = []; etat.ref = null; etat.eq = null; etat.resultatsStp = null; $('zone-eq').hidden = true; majSigneEq();
     ['n-duree', 'n-dose-date', 'n-dose-heure', 'n-plvt-date', 'n-plvt-heure', 'n-dose-temps', 'n-plvt-temps', 'd-dose', 'd-duree', 'd-cov', 'c-conc', 'c-cov', 'd-date', 'd-heure', 'c-date', 'c-heure', 'd-temps', 'c-temps', 'eq-dose', 'eq-intervalle', 'eq-duree'].forEach(function (id) { $(id).value = ''; });
-    $('eq-nb').value = 2; etat.objectif.stp = 'Concentration'; document.querySelectorAll('[data-objectif="stp"] button').forEach(function (b) { b.classList.toggle('actif', b.dataset.val === 'Concentration'); });
+    $('eq-nb').value = 5; etat.objectif.stp = 'Concentration'; document.querySelectorAll('[data-objectif="stp"] button').forEach(function (b) { b.classList.toggle('actif', b.dataset.val === 'Concentration'); });
     majCibles(); dessinerTableau(); afficherConsignesStp(); $('graphe-stp').innerHTML = '<div class="note centre" style="padding:80px 0">Aucune donnée à afficher</div>';
   }
   function reinitPriori() {
@@ -4033,7 +4050,7 @@ cloxa_CHV2025 <- list(
   // heures à 00:00 par défaut (au lieu de l'heure courante proposée par certains navigateurs)
   function aujourdhui() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function heuresParDefaut() { ['d-heure', 'c-heure', 'n-dose-heure', 'n-plvt-heure'].forEach(function (id) { if (!$(id).value) $(id).value = '00:00'; });
-    ['d-date', 'c-date'].forEach(function (id) { if (!$(id).value) $(id).value = aujourdhui(); }); }
+    ['d-date', 'c-date', 'n-dose-date', 'n-plvt-date'].forEach(function (id) { if (!$(id).value) $(id).value = aujourdhui(); }); }
   heuresParDefaut(); majChoix();
   majCibles(); majMolecule(); majClcg();
   if (window.ERREURS_CONVERSION && window.ERREURS_CONVERSION.length) toast('Modèle non chargé : ' + window.ERREURS_CONVERSION.join(' ; '), true);

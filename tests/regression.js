@@ -35,6 +35,19 @@ const repris=[];
   const sv=JSON.parse(JSON.stringify(Wk.ADAPTATION.instantane('test '+k))); const P=page(k==='cefotaxime'?'vancomycine':'cefotaxime'); P.W.ADAPTATION.reprendre(sv);
   if (!/identiques/.test(P.$('bandeau-sauvegarde').textContent)) repris.push(k+' ('+P.$('bandeau-sauvegarde').textContent.slice(0,120)+')'); } }
 ok(repris.length===0, 'sauvegarde puis reprise identique, pour toutes les molécules'+(repris.length?' : '+repris.join(' | '):''));
+// 3 bis. équilibre prérempli, section « précis » comme interrupteur, courbes du mode précis, graphique a priori de la dalbavancine
+{ const {D,$,val}=page('cefotaxime'); D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="F"]').click(); val('age',67); val('poids',69.5);
+  val('d-temps',0); val('d-dose',1000); val('d-duree',1); val('d-cov',180); $('ajouter-dose').click(); val('c-temps',7.5); val('c-conc',8); $('ajouter-conc').click();
+  $('mettre-equilibre').click();
+  ok($('eq-dose').value==='1000' && $('eq-duree').value==='1' && $('eq-nb').value==='5', 'équilibre prérempli (dose et durée de la dose saisie, 5 doses)');
+  val('n-plvt-temps',32); $('calculer-stp').click();
+  ok(!/Administrer/.test($('reco-stp').textContent), 'section « précis » refermée : schémas à l’équilibre seulement');
+  $('plie-precis').open=true; val('n-duree',1); val('n-dose-temps',8); $('calculer-stp').click();
+  ok(/Administrer/.test($('reco-stp').textContent) && /Sans nouvelle dose/.test($('graphe-stp').textContent), 'section « précis » ouverte : dose calculée et courbe « Sans nouvelle dose »'); }
+{ const {D,$,val}=page('cefotaxime'); ok(/^\d{4}-\d{2}-\d{2}$/.test($('n-plvt-date').value) && $('n-plvt-date').value===$('n-dose-date').value, 'nouvelle posologie : dates du jour préremplies'); }
+{ const {W,D,$,val,vis}=page('dalbavancine'); D.querySelector('.onglet[data-onglet="priori"]').click(); D.querySelector('[data-sexe="H"]').click(); val('age',60); val('poids',70);
+  D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click()); if (vis('#p-cov')) val('p-cov',80); $('calculer-priori').click();
+  const t=$('graphe-priori').textContent; ok(/Temps \(jours\)/.test(t) && Math.max(...(t.match(/\d+/g)||[0]).map(Number))>=42, 'dalbavancine a priori : graphique sur plusieurs administrations (axe en jours)'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));
