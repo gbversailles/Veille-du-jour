@@ -3542,20 +3542,25 @@ cloxa_CHV2025 <- list(
     // seuil toxique du référentiel (résiduelle ou concentration en continu) ; sans seuil, le haut de la zone en tient lieu
     var tox = function (sch) { return c.tox ? (sch.continu ? c.tox.continu : c.tox.res) : null; };
     var TOL_BAS = 0.9;
+    // Fenêtre acceptée : toute la zone thérapeutique (au-dessus ou au-dessous de la cible), et hors zone jusqu'à 10 % sous la cible ;
+    // jamais au-dessus du seuil toxique, quelle que soit la cible
     var fenetre = function (sch) {
-      // jamais au-dessus du seuil toxique, quelle que soit la cible
-      // jusqu'à 10 % sous la cible (signalé « un peu sous la cible »), sans descendre sous le bas de la zone quand la cible est dans la zone
-      var tx = surPic ? null : tox(sch), zh = haut(sch), h0 = tx != null ? tx : zh, bas = TOL_BAS * R.cible;
-      if (R.cible >= c.ymin) bas = Math.max(bas, 0.985 * c.ymin);
-      if (R.cible < c.ymin) return { bas: bas, haut: Math.min(1.5 * R.cible, h0), zone: false };
-      if (R.cible > zh) return { bas: bas, haut: tx != null ? Math.min(1.25 * R.cible, tx) : 1.25 * R.cible, zone: false };
-      return { bas: bas, haut: h0, zone: true };
+      // (cible au-dessus de la zone : on veut rester haut, donc 90 % de la cible au minimum, pas toute la zone)
+      var tx = surPic ? null : tox(sch), zh = haut(sch), h0 = tx != null ? tx : zh, bas = Math.min(TOL_BAS * R.cible, c.ymin), h;
+      if (R.cible < c.ymin) h = Math.max(Math.min(1.5 * R.cible, h0), zh);
+      else if (R.cible > zh) { bas = TOL_BAS * R.cible; h = 1.25 * R.cible; }
+      else h = h0;
+      if (tx != null) h = Math.min(h, tx);
+      return { bas: bas, haut: h, zone: R.cible >= c.ymin && R.cible <= zh };
     };
-    var sousCible = function (conc) { return conc < 0.985 * R.cible; };
+    var atteintCible = function (conc) { return conc >= 0.985 * R.cible; };
+    var dansZone = function (conc, sch) { return conc >= c.ymin && conc <= haut(sch); };
+    // signalé « un peu sous la cible » seulement hors zone (dans la zone, l'écart à la cible n'importe pas)
+    var sousCible = function (conc, sch) { return !atteintCible(conc) && !dansZone(conc, sch); };
     var etatZ = function (conc, sch) {
       var f = fenetre(sch), tx = surPic ? null : tox(sch);
       if (conc < f.bas) return ['↓ sous la cible', 'var(--rouge)', '#fff5f5'];
-      if (sousCible(conc) && !(tx != null && conc >= tx)) return ['un peu sous la cible (−' + Math.round((1 - conc / R.cible) * 100) + ' %)', '#9c5700', '#fff8e6'];
+      if (sousCible(conc, sch) && !(tx != null && conc >= tx)) return ['un peu sous la cible (−' + Math.round((1 - conc / R.cible) * 100) + ' %)', '#9c5700', '#fff8e6'];
       if (tx != null && conc >= tx) return ['☠ toxique (≥ ' + tx + ')', 'var(--rouge)', '#fff5f5'];
       if (conc > f.haut) return [f.zone ? '↑ au-dessus de la zone' : '↑ trop au-dessus de la cible', 'var(--rouge)', '#fff5f5'];
       if (conc > haut(sch)) return ['au-dessus de la zone, non toxique', '#9c5700', '#fff8e6'];
@@ -3575,8 +3580,9 @@ cloxa_CHV2025 <- list(
       var cands = c.dosesUnitaires && !sch.continu ? c.dosesUnitaires.slice()
         : [Math.floor(sch.exacte / pas) * pas, Math.ceil(sch.exacte / pas) * pas].map(function (x) { return Math.max(x, dMin); });
       var dansZ = function (x) { var cc = x * cle(sch), f = fenetre(sch); return cc >= f.bas && cc <= f.haut; };
-      var atteint = function (x) { return !sousCible(x * cle(sch)); };
-      cands.sort(function (a, b) { return (dansZ(b) - dansZ(a)) || (atteint(b) - atteint(a)) || (dansZ(a) ? a - b : b - a); }); // dans la fenêtre : celle qui atteint la cible, puis la plus faible ; en dehors : la dose au-dessus
+      // dans la fenêtre d'abord ; cible dans la zone : rester dans la zone ; puis atteindre la cible ; puis la plus proche de la cible
+      var atteint = function (x) { return atteintCible(x * cle(sch)); }, enZone = function (x) { return R.cible >= c.ymin && R.cible <= haut(sch) && dansZone(x * cle(sch), sch); };
+      cands.sort(function (a, b) { return (dansZ(b) - dansZ(a)) || (enZone(b) - enZone(a)) || (atteint(b) - atteint(a)) || (dansZ(a) ? Math.abs(a * cle(sch) - R.cible) - Math.abs(b * cle(sch) - R.cible) : b - a); }); // dans la fenêtre : celle qui atteint la cible, puis la plus faible ; en dehors : la dose au-dessus
       sch.prop = cands[0];
       sch.concProp = sch.prop * cle(sch); sch.resProp = sch.prop * sch.res1;
       sch.quot = sch.prop * (sch.continu ? 1 : sch.f);
@@ -3596,7 +3602,10 @@ cloxa_CHV2025 <- list(
     // proposition la plus proche de la cible (parmi les retenus ; sinon parmi les schémas non toxiques et administrables)
     var proche = function (l) { return l.slice().sort(function (a, b) { return (Math.abs(a.concProp - R.cible) - Math.abs(b.concProp - R.cible)) || (a.quot - b.quot); })[0] || null; };
     var nonToxiques = schemas.filter(function (x) { var t = tox(x); return !x.tropFort && !(t != null && !surPic && x.concProp >= t) && !(seuilRes != null && !x.continu && x.resProp > seuilRes); });
-    var meilleur = ok.length ? proche(ok) : proche(nonToxiques);
+    // patient en perfusion continue : on reste en continu si ce schéma est retenu
+    var derAdm = R.d.doses.filter(function (x) { return x.montant > 0; }).pop(), enContinu = !!derAdm && derAdm.duree >= 12;
+    var continuOk = enContinu ? ok.filter(function (x) { return x.continu; })[0] : null;
+    var meilleur = continuOk || (ok.length ? proche(ok) : proche(nonToxiques));
     if (!ok.length && !meilleur) {
       // tout est toxique ou non administrable : pour chaque schéma administrable, dose arrondie vers le bas qui reste sous le seuil,
       // et on garde celui qui s'approche le plus de la cible (par en dessous)
@@ -3634,7 +3643,7 @@ cloxa_CHV2025 <- list(
     // ---- encadré vert : posologies proposées pour atteindre la cible ----
     var ligneOk = function (x) { return '<b>' + dz(x.prop) + ' mg' + unite(x) + '</b>' + (x.continu ? ' en perfusion continue' : oral() ? '' : ' (perfusion de ' + arr(dureeInt, 2) + ' h)') +
       ' → ' + (surPic ? 'pic ' : x.continu ? '' : 'résiduelle ') + fmt(x.concProp) + ' ' + U() + (surPic && !x.continu ? ', résiduelle ' + fmt(x.resProp) + ' ' + U() : '') +
-      (x.coherent && sousCible(x.concProp) ? ' <span style="font-size:11.5px;color:#9c5700;white-space:nowrap">un peu sous la cible (−' + Math.round((1 - x.concProp / R.cible) * 100) + ' %)</span>' : ''); };
+      (x.coherent && sousCible(x.concProp, x) ? ' <span style="font-size:11.5px;color:#9c5700;white-space:nowrap">un peu sous la cible (−' + Math.round((1 - x.concProp / R.cible) * 100) + ' %)</span>' : ''); };
     // même dose unitaire que la dernière administration discontinue, intervalle adapté : le plus long qui atteint la cible
     var memeDose = '';
     var derD = R.d.doses.filter(function (x) { return x.montant > 0; }).pop();
@@ -3642,15 +3651,15 @@ cloxa_CHV2025 <- list(
       var D0 = derD.montant, candidats = schemas.filter(function (x) { return !x.continu && !(c.doseMax && D0 > c.doseMax.adm); }).map(function (x) {
         var cc = D0 * cle(x), rr = D0 * x.res1, f0 = fenetre(x);
         return { x: x, cc: cc, rr: rr, ok: cc >= f0.bas && cc <= f0.haut && !(seuilRes != null && rr > seuilRes) };
-      }).filter(function (y) { return y.ok; }).sort(function (a, b) { return (sousCible(a.cc) - sousCible(b.cc)) || (a.x.f - b.x.f); }); // cible atteinte d'abord, puis l'intervalle le plus long
+      }).filter(function (y) { return y.ok; }).sort(function (a, b) { return (dansZone(b.cc, b.x) - dansZone(a.cc, a.x)) || (atteintCible(b.cc) - atteintCible(a.cc)) || (a.x.f - b.x.f); }); // dans la zone, puis cible atteinte, puis l'intervalle le plus long
       memeDose = '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #b7dfc3;font-size:14px">' + (candidats.length
-        ? '• <b>Garder ' + dz(D0) + ' mg et adapter l’intervalle : ' + dz(D0) + ' mg' + unite(candidats[0].x) + '</b>' + (candidats[0].x.f >= 1 ? ' (toutes les ' + arr(24 / candidats[0].x.f, 1) + ' h)' : '') + ' → ' + (surPic ? 'pic ' : 'résiduelle ') + fmt(candidats[0].cc) + ' ' + U() + (surPic ? ', résiduelle ' + fmt(candidats[0].rr) + ' ' + U() : '') + (sousCible(candidats[0].cc) ? ' <span style="font-size:11.5px;color:#9c5700">un peu sous la cible</span>' : '')
+        ? '• <b>Garder ' + dz(D0) + ' mg et adapter l’intervalle : ' + dz(D0) + ' mg' + unite(candidats[0].x) + '</b>' + (candidats[0].x.f >= 1 ? ' (toutes les ' + arr(24 / candidats[0].x.f, 1) + ' h)' : '') + ' → ' + (surPic ? 'pic ' : 'résiduelle ') + fmt(candidats[0].cc) + ' ' + U() + (surPic ? ', résiduelle ' + fmt(candidats[0].rr) + ' ' + U() : '') + (sousCible(candidats[0].cc, candidats[0].x) ? ' <span style="font-size:11.5px;color:#9c5700">un peu sous la cible</span>' : '')
         : '<span class="note">La dose actuelle (' + dz(D0) + ' mg) n’atteint la cible avec aucun intervalle simple sans dépasser le seuil.</span>') + '</div>';
     }
     var noteSch = c.noteSchemas ? '<div class="note" style="margin:-2px 0 6px">' + c.noteSchemas + '</div>' : '';
     var ecart = stp ? ecartObs(R) : null, nonFiable = ecart != null && ecart > SEUIL_NON_FIABLE;
     var avertFiab = nonFiable ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff5f5;color:var(--rouge);font-size:13px;font-weight:600">⚠️ ' + texteNonFiable(ecart) + '</div>' : '';
-    var repere = ' <span style="font-size:11.5px;color:#146c43;white-space:nowrap">★ la plus proche de la cible (sur le graphique)</span>';
+    var repere = ' <span style="font-size:11.5px;color:#146c43;white-space:nowrap">★ ' + (continuOk ? 'reste en perfusion continue' : 'la plus proche de la cible') + ' (sur le graphique)</span>';
     if (delai && vusParDefaut) S.schemasVus = {}; // aminosides : la proposition est la dose unique, pas un schéma
     var lignePlusProche = !ok.length && meilleur && !delai ? '<div style="margin:6px 0 2px;font-size:14px">Schéma le plus proche : • ' + ligneOk(meilleur) + ' ' + statutSch(meilleur) + ' <span class="note">(sur le graphique)</span></div>' : '';
     R.plusProche = !ok.length && meilleur && !delai ? { lib: meilleur.continu ? 'perfusion continue' : meilleur.f + ' fois/j', dose: meilleur.prop, continu: meilleur.continu, conc: meilleur.concProp } : null;
@@ -3671,7 +3680,7 @@ cloxa_CHV2025 <- list(
         '<td><b>' + dz(sch.prop) + ' mg</b>' + unite(sch) + '<br><span class="note">exact ' + dz(sch.exacte) + ' mg</span></td>' +
         '<td>' + fmt(sch.concProp) + ' ' + U() + (surPic && !sch.continu ? '<br><span class="note">rés. </span>' + resTxt(sch.resProp) : '') + '<br>' + statut + '</td></tr>';
     });
-    h += '</tbody></table>' + (ok.length && nEcartes ? '<button type="button" class="btn petit contour" id="voir-ecartes' + sfx + '" style="margin-top:6px">' + (voirEcartes ? '− Masquer les schémas non retenus' : '+ Schémas non retenus (' + nEcartes + ')') + '</button>' : '') + '<div class="note" style="margin-top:4px">Doses arrondies à un palier rond, état d’équilibre, ' + (stp ? 'paramètres estimés du patient' : 'paramètres de population (a priori)') + '. Retenu : au moins 90 % de la cible (dès ' + fmt(Math.max(TOL_BAS * R.cible, R.cible >= c.ymin ? 0.985 * c.ymin : 0)) + ' ' + U() + ', signalé « un peu sous la cible » sous ' + fmt(0.985 * R.cible) + ' ' + U() + ')' + (c.tox && !surPic ? '' : ', au plus ' + (R.cible <= c.ymax ? 'le haut de la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (c.ymaxContinu ? ' (' + c.ymaxContinu + ' en continu)' : '') : '1,25 × la cible')) + (seuilRes != null ? ', résiduelle < ' + seuilRes + ' ' + U() : '') +
+    h += '</tbody></table>' + (ok.length && nEcartes ? '<button type="button" class="btn petit contour" id="voir-ecartes' + sfx + '" style="margin-top:6px">' + (voirEcartes ? '− Masquer les schémas non retenus' : '+ Schémas non retenus (' + nEcartes + ')') + '</button>' : '') + '<div class="note" style="margin-top:4px">Doses arrondies à un palier rond, état d’équilibre, ' + (stp ? 'paramètres estimés du patient' : 'paramètres de population (a priori)') + '. Retenu : dans la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + ' quelle que soit la cible, ou hors zone à au moins 90 % de la cible (' + fmt(TOL_BAS * R.cible) + ' ' + U() + ', signalé « un peu sous la cible »)' + (c.tox && !surPic ? '' : ', au plus ' + (R.cible <= c.ymax ? 'le haut de la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (c.ymaxContinu ? ' (' + c.ymaxContinu + ' en continu)' : '') : '1,25 × la cible')) + (seuilRes != null ? ', résiduelle < ' + seuilRes + ' ' + U() : '') +
       (c.tox && !surPic ? ', sous le seuil toxique du référentiel (' + c.tox.res + ' ' + U() + ' en résiduelle' + (c.tox.continu !== c.tox.res ? ', ' + c.tox.continu + ' en continu' : '') + ')' : '') + ', en discontinu dose sur 24 h au plus 3 fois celle du schéma discontinu retenu le plus économe' + (c.doseMax ? ', dose unitaire max ' + c.doseMax.adm + ' mg en discontinu (pas de plafond en continu)' : '') + (c.pasDose ? ', doses arrondies à ' + c.pasDose + ' mg' : '') + '. Les schémas cochés sont tracés sur le graphique (3 jours à partir de ' + (!stp ? 'la première administration).' : (R.equilibre ? 'la fin des données' : 'la nouvelle administration') + ', doses déjà reçues comprises).') + '</div></details>';
     // ---- 2. tester une autre dose (ouvert par défaut) ----
     h += '<details class="plie bloc-schemas"' + (S.testOuvert ? ' open' : '') + ' id="plie-test' + sfx + '"><summary>Tester une autre dose</summary>' +

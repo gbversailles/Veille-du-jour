@@ -60,6 +60,13 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
   ok(/Estimation non fiable/.test(enc.textContent) && /rouge/.test(enc.style.borderColor), 'concentrations éloignées de la prédiction : estimation signalée non fiable'); }
 { const {D}=cefo([[24.5,8]],69), enc=D.querySelector('#schemas-stp .reco').textContent;
   ok(/8000 mg \/ 24 h/.test(enc) && /un peu sous la cible/.test(enc) && !/Aucun schéma/.test(enc), 'céfotaxime cible 69 : 8 g/24 h retenu, signalé un peu sous la cible'); }
+{ const {D,$,val}=page('amoxicilline'); D.querySelector('[data-mode="heures"]').click(); D.querySelectorAll('[data-sexe="H"]').forEach(b=>b.click()); val('age',60); val('poids',75); val('taille',175);
+  D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click()); val('d-temps',0); val('d-dose',5000); val('d-duree',24); val('d-cov',80); $('ajouter-dose').click();
+  val('c-temps',24); val('c-conc',60); $('ajouter-conc').click(); val('cible-stp-val',40); $('calculer-stp').click();
+  const coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked).map(x=>x.dataset.sch);
+  ok(coches.join()==='cont' && /reste en perfusion continue/.test($('schemas-stp').textContent), 'patient en continu (amoxicilline 5 g/24 h) : la perfusion continue est la proposition tracée'); }
+{ const {D}=cefo([[24.5,8]],60), enc=D.querySelector('#schemas-stp .reco').textContent;
+  ok(/7000 mg \/ 24 h/.test(enc) && !/un peu sous la cible/.test(enc), 'cible à la borne haute : propositions dans la zone acceptées sous la cible, sans alerte'); }
 { const {$}=cefo([[24.5,8]],25); ok(!/non fiable/.test($('schemas-stp').textContent), 'ajustement correct : pas d’alerte de fiabilité'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
