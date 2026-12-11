@@ -29,6 +29,8 @@ details.plie>.details{margin-top:8px}
 .l84{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .l444{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1000px){.l2,.l84,.l444{grid-template-columns:1fr}}
+/* une colonne (téléphone, tablette) : données, nouvelle posologie, résultats, puis graphique */
+@media (max-width:1000px){.col-stp{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}}
 .carte{background:var(--carte);border:1px solid var(--bord);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:16px;overflow:hidden}
 .carte>.titre{background:var(--gris);border-bottom:1px solid var(--bord);padding:10px 16px;color:var(--bleu);font-weight:600}
 .carte>.corps{padding:14px 16px}
@@ -179,8 +181,8 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
   <!-- ===================== STP ===================== -->
   <div id="onglet-stp">
     <div class="ligne l84" style="align-items:start">
-      <div style="min-width:0">
-      <div class="carte">
+      <div class="col-stp" style="min-width:0">
+      <div class="carte o1">
         <div class="titre" id="titre-donnees" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center"><span>Données du Suivi Thérapeutique Pharmacologique <span id="resume-donnees" class="note" style="font-weight:normal"></span></span><span id="signe-donnees" style="border:1px solid var(--bleu);border-radius:4px;width:20px;height:20px;line-height:17px;text-align:center;font-weight:700">−</span></div>
         <div class="corps" id="corps-donnees">
           <div class="groupe"><button class="bascule actif" data-mode="dates" type="button">Saisie par dates et heures</button><button class="bascule" data-mode="heures" type="button">Saisie en heures depuis T0</button></div>
@@ -228,10 +230,12 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
             <div><b id="aide-colonnes">Doses multiples (colonnes 6-7) :</b><br>• Permet de définir des administrations répétées<br>• Calcul du temps pour la ligne suivante :<br><b>T = (Nb doses + 1) × Interdose</b></div>
           </div>
           </details>
-          <div class="groupe" style="margin-top:10px;flex-wrap:wrap"><button class="btn contour" id="enregistrer-dossier" type="button">Enregistrer le dossier</button><button class="btn contour" id="ouvrir-dossier" type="button">Ouvrir un dossier</button><input type="file" id="fichier-dossier" accept=".json,application/json" hidden><button class="btn contour" id="export-csv" type="button">Exporter CSV</button><button class="btn contour-rouge" id="effacer-tableau" type="button">Effacer le tableau</button></div>
+          <details class="plie" id="menu-plus"><summary>Plus d’options (dossier, export CSV, effacer le tableau)</summary>
+            <div class="groupe" style="margin-top:10px;flex-wrap:wrap"><button class="btn contour" id="enregistrer-dossier" type="button">Enregistrer le dossier</button><button class="btn contour" id="ouvrir-dossier" type="button">Ouvrir un dossier</button><input type="file" id="fichier-dossier" accept=".json,application/json" hidden><button class="btn contour" id="export-csv" type="button">Exporter CSV</button><button class="btn contour-rouge" id="effacer-tableau" type="button">Effacer le tableau</button></div>
+          </details>
         </div>
       </div>
-      <div class="carte">
+      <div class="carte o4">
         <div class="titre">Profil pharmacocinétique individualisé</div>
         <div class="corps">
           <div class="graphe" id="graphe-stp"><div class="note centre" style="padding:80px 0">Aucune donnée à afficher</div></div>
@@ -239,8 +243,8 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
         </div>
       </div>
       </div>
-      <div style="min-width:0">
-      <div class="carte">
+      <div class="col-stp" style="min-width:0">
+      <div class="carte o2">
         <div class="titre">Nouvelle posologie à estimer</div>
         <div class="corps">
           <div style="font-size:12px;font-weight:bold">Objectif thérapeutique :</div>
@@ -263,7 +267,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
           <div class="cote" style="margin-top:10px"><button class="btn" id="calculer-stp" type="button">Calculer</button><button class="btn gris" id="effacer-stp" type="button">Effacer</button></div>
         </div>
       </div>
-      <div class="carte">
+      <div class="carte o3">
         <div class="titre">Résultats</div>
         <div class="corps"><div id="reco-stp"></div><div id="qualite-stp"></div><div id="schemas-stp"></div><div class="centre" style="margin-top:8px"><button class="btn petit contour" id="copier-stp" type="button" hidden>Copier le compte-rendu</button> <button class="btn petit" id="sauver-stp" type="button" hidden>Sauvegarder l’adaptation</button></div><details class="plie" id="plie-stp" hidden><summary>Détails de l’estimation</summary><div class="details" id="details-stp"></div></details></div>
       </div>
@@ -2361,7 +2365,8 @@ cloxa_CHV2025 <- list(
     var m = {
       id: meta.id, molecule: meta.molecule, nom: meta.nom, reference: meta.reference || def.commentaire, doi: meta.doi || '', population: meta.population || '',
       voie: meta.voie || 'iv', unite: meta.unite || 'mg/L', sortiesIgnorees: (def.sorties || []).filter(function (x) { return x !== tr.obs; }), valide: !!meta.valide, verification: meta.verification || '',
-      theta: def.theta, etas: etas, iov: iov, omega: O, sigma: def.sigma, etaCL: etaCL,
+      // fichier R en mg/L mais appli en µg/L (erreurEnMgL) : l'erreur additive passe aussi en µg/L
+      theta: def.theta, etas: etas, iov: iov, omega: O, sigma: meta.erreurEnMgL ? Object.assign({}, def.sigma, { add: (def.sigma.add || 0) * 1000 }) : def.sigma, etaCL: etaCL,
       covariables: covUtilisees, nomR: def.nomR, fichier: def.fichier, format: def.format,
       etatsR: tr.etats, systeme: { n: g.length, ic: ic, depot: c.depot },
       sourceJs: tr.source,
@@ -2474,7 +2479,7 @@ cloxa_CHV2025 <- list(
     { fichier: 'Mycophenolate.R', objet: 'mycophenolate_Zaho2009', id: 'mycophenolate_zaho2009', molecule: 'mycophenolate', nom: 'Zhao 2010', voie: 'oral',
       reference: 'Zhao et al. 2010', doi: '10.1111/j.1365-2125.2010.03615.x', population: 'Enfants avec syndrome néphrotique idiopathique',
       verification: 'À comparer à l’ancienne appli. Modèle pédiatrique (poids de référence 23,5 kg) : extrapolation à l’adulte non validée ; albumine en g/L saisie dans le tableau ; facteur 0,753 fixé dans la clairance ; dose en MMF ou en MPA à vérifier. Le fichier R indique « Zaho 2009 ».' },
-    { fichier: 'Clozapine.R', objet: 'clozapine_Reeves2023', id: 'clozapine_reeves2023', molecule: 'clozapine', nom: 'Reeves 2024', voie: 'oral', covR: { sexe: 'SEXE_F' },
+    { fichier: 'Clozapine.R', objet: 'clozapine_Reeves2023', id: 'clozapine_reeves2023', molecule: 'clozapine', nom: 'Reeves 2024', voie: 'oral', unite: 'µg/L', erreurEnMgL: true, covR: { sexe: 'SEXE_F' },
       reference: 'Reeves et al. 2024', doi: '10.1111/bcp.15691', population: 'Données de STP, 5 960 patients de 18 à 86 ans',
       verification: 'À comparer à l’ancienne appli. Terme (âge − 40)^0,013 du fichier R : non défini à 40 ans et avant, et l’article rapporte une baisse de clairance d’environ 40 % entre 20 et 80 ans (à vérifier) ; norclozapine non utilisée ; la formation de norclozapine est retirée du compartiment central (bilan de masse à vérifier) ; sexe codé 1 = femme.' },
     { fichier: 'Olanzapine.R', objet: 'olanzapine_Sun2021', id: 'olanzapine_sun2021', molecule: 'olanzapine', nom: 'Sun 2021', voie: 'oral', unite: 'µg/L', covR: { sexe: 'SEXE_F' },
@@ -2588,7 +2593,7 @@ cloxa_CHV2025 <- list(
     voriconazole_po: { covObligatoire: true, intervalles: [8, 12, 24], pasDose: 50, doseMin: 50, doseMax: { adm: 400, jour: 800 }, classe: 'Antifongiques', relaisIV: true, libelle: 'Voriconazole per os', fiche: 'voriconazole', voie: 'oral', covariable: CRP, ymin: 1, ymax: 6, cmiDefaut: 1, cmiGerme: 'A. fumigatus, à confirmer', facteurCmi: 2.5 },
     levetiracetam: { intervalles: [8, 12, 24], pasDose: 250, doseMin: 250, tox: { res: 80, continu: 80 }, doseMax: { adm: 1500, jour: 4000 }, classe: 'Antiépileptiques', relaisIV: true, libelle: 'Lévétiracétam per os', fiche: 'leviteracetam', voie: 'oral', covariable: CREAT, ymin: 10, ymax: 40 },
     mycophenolate: { intervalles: [8, 12, 24], pasDose: 250, doseMin: 250, doseMax: { adm: 1500, jour: 3000 }, classe: 'Immunosuppresseurs', libelle: 'Acide mycophénolique per os', fiche: 'mpa-mypa-acide-mycophenolique', voie: 'oral', covariable: ALB, ymin: 1, ymax: 3.5 },
-    clozapine: { intervalles: [12, 24], pasDose: 25, doseMin: 25, doseMax: { adm: 450, jour: 900 }, classe: 'Antipsychotiques', libelle: 'Clozapine per os', voie: 'oral', covariable: AUCUNE, ymin: 0.2, ymax: 0.6 },
+    clozapine: { intervalles: [12, 24], pasDose: 25, doseMin: 25, tox: { res: 1000, continu: 1000 }, doseMax: { adm: 450, jour: 900 }, classe: 'Antipsychotiques', libelle: 'Clozapine per os', voie: 'oral', unite: 'µg/L', covariable: AUCUNE, ymin: 200, ymax: 600 },
     olanzapine: { intervalles: [12, 24], pasDose: 2.5, doseMin: 2.5, tox: { res: 100, continu: 100 }, doseMax: { adm: 20, jour: 20 }, classe: 'Antipsychotiques', libelle: 'Olanzapine per os', voie: 'oral', unite: 'µg/L', covariable: AUCUNE, ymin: 20, ymax: 80 },
     aripiprazole: { intervalles: [24], pasDose: 5, doseMin: 5, tox: { res: 1000, continu: 1000 }, doseMax: { adm: 30, jour: 30 }, classe: 'Antipsychotiques', libelle: 'Aripiprazole per os', voie: 'oral', unite: 'µg/L', covariable: AUCUNE, ymin: 100, ymax: 350 },
     clindamycine: { intervalles: [6, 8, 12], pasDose: 150, doseMin: 300, doseMax: { adm: 900, jour: 2700 }, libelle: 'Clindamycine per os', voie: 'oral', covariable: AUCUNE, ymin: 2, ymax: 4, cmiDefaut: 0.25, cmiGerme: 'Staphylococcus spp., seuil clinique', facteurCmi: 8 },
@@ -2720,9 +2725,9 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11';
+  var VERSION_APPLI = '2026-12-11 16:15';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-    $('version-appli').textContent = 'Mise à jour le ' + (+d[2]) + ' ' + mois[+d[1] - 1] + ' ' + d[0]; })();
+    var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
     var id = $('modele').value, m = MODS.filter(function (x) { return x.id === id; })[0];
     $('note-modele').textContent = m ? [m.population, m.verification].filter(Boolean).join(' · ') : 'Chaque modèle vérifié est pondéré selon sa capacité à décrire les concentrations du patient.';
@@ -3473,7 +3478,8 @@ cloxa_CHV2025 <- list(
     R.res.forEach(function (r, j) { (r.residus || []).forEach(function (x, k) { ip[k] += R.w[j] * x.pred; }); });
     return Math.max.apply(null, R.d.obs.map(function (o, k) { return o.c > 0 ? Math.abs(ip[k] - o.c) / o.c : 0; }));
   }
-  var SEUIL_NON_FIABLE = 0.5;
+  var SEUIL_NON_FIABLE = 0.5, SEUIL_PRUDENCE = 0.2;
+  function textePrudence(e) { return 'Estimation à interpréter avec prudence : écart de ' + Math.round(e * 100) + ' % entre concentration mesurée et prédite par le modèle.'; }
   function texteNonFiable(e) { return 'Estimation non fiable : concentration' + (etat.resultatsStp && etat.resultatsStp.d.obs.length > 1 ? 's mesurées très éloignées' : ' mesurée très éloignée') + ' de la prédiction du modèle (écart jusqu’à ' + Math.round(e * 100) + ' %). Vérifier horaires, doses et prélèvement ; ne pas utiliser ces posologies telles quelles.'; }
   function qualiteStp() {
     var R = etat.resultatsStp, z = $('qualite-stp'); if (!R || !R.d.obs.length) { z.innerHTML = ''; return; }
@@ -3495,8 +3501,7 @@ cloxa_CHV2025 <- list(
     var ref = R.res[R.w.indexOf(Math.max.apply(null, R.w))], pRef = M.valeurs(ref.param, R.tPlvt), demi = M.demiVie(ref.modele, pRef), auc = aucDerniers24h(ref, R.d);
     var dj = function (x) { return arr(x, x >= 10 ? 0 : 1) + ' h' + (x > 72 ? ' (' + arr(x / 24, 1) + ' j)' : ''); };
     h += '<div style="font-size:13px;margin-bottom:8px">' +
-      '<b>Demi-vie' + (pRef.V2 != null ? ' terminale' : '') + ' : ' + dj(demi) + '</b> · <b>AUC : ' + arr(auc.v, 0) + ' ' + UA() + '</b> <span class="note">(' + auc.lib + ')</span>' +
-      (demi > 24 ? '<br><span class="note">Équilibre atteint en 4 à 5 demi-vies (≈ ' + (4.5 * demi / 24 >= 28 ? fr(4.5 * demi / 168, 1) + ' semaines' : fr(4.5 * demi / 24, 1) + ' j') + ') : « + ' + libProlonge(pasProlonge()) + ' » sous le graphique pour le voir.</span>' : '') +
+      '<b>Demi-vie' + (pRef.V2 != null ? ' terminale' : '') + ' : ' + dj(demi) + '</b> · <b>AUC : ' + arr(auc.v, 0) + ' ' + UA() + '</b>' +
       (niv ? '<br><b>Ajustement du modèle : <span style="color:' + niv[1] + '">' + niv[0] + '</span></b> (écart maximal ' + Math.round(emax * 100) + ' %)' : '') + '<br>' +
       obs.map(function (o, k) { return '<span class="note">' + quand(o.t) + ' : observé ' + arr(o.c, 2) + ', prédit ' + arr(ipred[k], 2) + ' ' + U() + ' (' + (ecarts[k] >= 0 ? '+' : '') + Math.round(ecarts[k] * 100) + ' %)</span>'; }).join('<br>') + '</div>';
     z.innerHTML = h;
@@ -3661,14 +3666,15 @@ cloxa_CHV2025 <- list(
         : '<span class="note">La dose actuelle (' + dz(D0) + ' mg) n’atteint la cible avec aucun intervalle simple sans dépasser le seuil.</span>') + '</div>';
     }
     var noteSch = c.noteSchemas ? '<div class="note" style="margin:-2px 0 6px">' + c.noteSchemas + '</div>' : '';
-    var ecart = stp ? ecartObs(R) : null, nonFiable = ecart != null && ecart > SEUIL_NON_FIABLE;
-    var avertFiab = nonFiable ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff5f5;color:var(--rouge);font-size:13px;font-weight:600">⚠️ ' + texteNonFiable(ecart) + '</div>' : '';
+    var ecart = stp ? ecartObs(R) : null, nonFiable = ecart != null && ecart > SEUIL_NON_FIABLE, prudence = !nonFiable && ecart != null && ecart > SEUIL_PRUDENCE;
+    var avertFiab = nonFiable ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff5f5;color:var(--rouge);font-size:13px;font-weight:600">⚠️ ' + texteNonFiable(ecart) + '</div>'
+      : prudence ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff8e6;color:#9c5700;font-size:13px;font-weight:600">⚠️ ' + textePrudence(ecart) + '</div>' : '';
     var repere = ' <span style="font-size:11.5px;color:#146c43;white-space:nowrap">★ ' + (continuOk ? 'reste en perfusion continue' : 'la plus proche de la cible') + ' (sur le graphique)</span>';
     if (delai && vusParDefaut) S.schemasVus = {}; // aminosides : la proposition est la dose unique, pas un schéma
     var lignePlusProche = !ok.length && meilleur && !delai ? '<div style="margin:6px 0 2px;font-size:14px">Schéma le plus proche : • ' + ligneOk(meilleur) + ' ' + statutSch(meilleur) + ' <span class="note">(sur le graphique)</span></div>' : '';
     R.plusProche = !ok.length && meilleur && !delai ? { lib: meilleur.continu ? 'perfusion continue' : meilleur.f + ' fois/j', dose: meilleur.prop, continu: meilleur.continu, conc: meilleur.concProp } : null;
-    R.nonFiable = nonFiable ? texteNonFiable(ecart) : null;
-    var encadre = '<div class="reco" style="text-align:left;padding:10px 14px;margin-bottom:6px' + (ok.length && !nonFiable ? '' : ';border-color:var(--rouge)') + '"><h5 style="text-align:center">' + (stp && !R.equilibre ? 'POSOLOGIES À L’ÉQUILIBRE POUR VISER ' : 'POSOLOGIES PROPOSÉES POUR VISER ') + fmt(R.cible) + ' ' + U() + '</h5>' + noteSch +
+    R.nonFiable = nonFiable ? texteNonFiable(ecart) : prudence ? textePrudence(ecart) : null;
+    var encadre = '<div class="reco" style="text-align:left;padding:10px 14px;margin-bottom:6px' + (ok.length && !nonFiable ? (prudence ? ';border-color:#e0a800' : '') : ';border-color:var(--rouge)') + '"><h5 style="text-align:center">' + (stp && !R.equilibre ? 'POSOLOGIES À L’ÉQUILIBRE POUR VISER ' : 'POSOLOGIES PROPOSÉES POUR VISER ') + fmt(R.cible) + ' ' + U() + '</h5>' + noteSch +
       avertFiab +
       (ok.length ? ok.map(function (x) { return '<div style="margin:4px 0;font-size:14px">• ' + ligneOk(x) + (ok.length > 1 && x === meilleur ? repere : '') + '</div>'; }).join('')
         : '<div style="color:var(--rouge)">Aucun schéma simple ne place la concentration dans la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (seuilRes != null ? ' avec une résiduelle < ' + seuilRes + ' ' + U() : '') + '.</div>' + lignePlusProche) + delai + memeDose + '</div>';

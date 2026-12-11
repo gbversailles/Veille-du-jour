@@ -71,6 +71,11 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
 { const {D}=cefo([[24.5,8]],60), enc=D.querySelector('#schemas-stp .reco').textContent;
   ok(/7000 mg \/ 24 h/.test(enc) && !/un peu sous la cible/.test(enc), 'cible à la borne haute : propositions dans la zone acceptées sous la cible, sans alerte'); }
 { const {$}=cefo([[24.5,8]],25); ok(!/non fiable/.test($('schemas-stp').textContent), 'ajustement correct : pas d’alerte de fiabilité'); }
+// 3 quater. alerte orange entre 20 et 50 % ; clozapine en µg/L
+{ const {D,$,val}=page('vancomycine'); D.querySelector('[data-mode="heures"]').click(); val('poids',75); D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click());
+  for (const t of [0,12]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',70); $('ajouter-dose').click(); } val('c-temps',23.5); val('c-conc',8); $('ajouter-conc').click(); $('calculer-stp').click();
+  const enc=D.querySelector('#schemas-stp .reco'); ok(/avec prudence/.test(enc.textContent) && !/non fiable/.test(enc.textContent), 'écart de 20 à 50 % : alerte orange « à interpréter avec prudence »'); }
+{ const {W}=page('clozapine'); ok(W.MOLECULES_PK.clozapine.unite==='µg/L' && W.MOLECULES_PK.clozapine.ymin===200, 'clozapine en µg/L (zone 200–600)'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));
