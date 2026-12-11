@@ -3542,27 +3542,25 @@ cloxa_CHV2025 <- list(
     // seuil toxique du référentiel (résiduelle ou concentration en continu) ; sans seuil, le haut de la zone en tient lieu
     var tox = function (sch) { return c.tox ? (sch.continu ? c.tox.continu : c.tox.res) : null; };
     var TOL_BAS = 0.9;
-    // Fenêtre acceptée : toute la zone thérapeutique (au-dessus ou au-dessous de la cible), et hors zone jusqu'à 10 % sous la cible ;
-    // jamais au-dessus du seuil toxique, quelle que soit la cible
-    var fenetre = function (sch) {
-      // (cible au-dessus de la zone : on veut rester haut, donc 90 % de la cible au minimum, pas toute la zone)
-      var tx = surPic ? null : tox(sch), zh = haut(sch), h0 = tx != null ? tx : zh, bas = Math.min(TOL_BAS * R.cible, c.ymin), h;
-      if (R.cible < c.ymin) h = Math.max(Math.min(1.5 * R.cible, h0), zh);
-      else if (R.cible > zh) { bas = TOL_BAS * R.cible; h = 1.25 * R.cible; }
-      else h = h0;
-      if (tx != null) h = Math.min(h, tx);
-      return { bas: bas, haut: h, zone: R.cible >= c.ymin && R.cible <= zh };
-    };
     var atteintCible = function (conc) { return conc >= 0.985 * R.cible; };
     var dansZone = function (conc, sch) { return conc >= c.ymin && conc <= haut(sch); };
+    // Concentration acceptée : jamais au seuil toxique ou au-dessus ; toujours dans la zone thérapeutique, quelle que soit la cible ;
+    // hors zone, au moins 90 % de la cible (au-dessus de la zone : sous le seuil toxique, ou sans seuil jusqu'à 1,25 × une cible elle-même au-dessus de la zone)
+    var accepte = function (conc, sch) {
+      var tx = surPic ? null : tox(sch), zh = haut(sch);
+      if (tx != null && conc >= tx) return false;
+      if (dansZone(conc, sch)) return true;
+      if (conc < TOL_BAS * R.cible) return false;
+      if (conc < c.ymin) return true;
+      return tx != null ? true : R.cible > zh && conc <= 1.25 * R.cible;
+    };
     // signalé « un peu sous la cible » seulement hors zone (dans la zone, l'écart à la cible n'importe pas)
     var sousCible = function (conc, sch) { return !atteintCible(conc) && !dansZone(conc, sch); };
     var etatZ = function (conc, sch) {
-      var f = fenetre(sch), tx = surPic ? null : tox(sch);
-      if (conc < f.bas) return ['↓ sous la cible', 'var(--rouge)', '#fff5f5'];
-      if (sousCible(conc, sch) && !(tx != null && conc >= tx)) return ['un peu sous la cible (−' + Math.round((1 - conc / R.cible) * 100) + ' %)', '#9c5700', '#fff8e6'];
+      var tx = surPic ? null : tox(sch);
       if (tx != null && conc >= tx) return ['☠ toxique (≥ ' + tx + ')', 'var(--rouge)', '#fff5f5'];
-      if (conc > f.haut) return [f.zone ? '↑ au-dessus de la zone' : '↑ trop au-dessus de la cible', 'var(--rouge)', '#fff5f5'];
+      if (!accepte(conc, sch)) return conc < R.cible ? ['↓ sous la cible', 'var(--rouge)', '#fff5f5'] : [R.cible <= haut(sch) ? '↑ au-dessus de la zone' : '↑ trop au-dessus de la cible', 'var(--rouge)', '#fff5f5'];
+      if (sousCible(conc, sch)) return ['un peu sous la cible (−' + Math.round((1 - conc / R.cible) * 100) + ' %)', '#9c5700', '#fff8e6'];
       if (conc > haut(sch)) return ['au-dessus de la zone, non toxique', '#9c5700', '#fff8e6'];
       return [conc >= c.ymin ? 'dans la zone' : 'proche de la cible', '#198754', '#e8f5ec'];
     };
@@ -3579,7 +3577,12 @@ cloxa_CHV2025 <- list(
       var dMin = Math.max(c.doseMin || 0, pas);
       var cands = c.dosesUnitaires && !sch.continu ? c.dosesUnitaires.slice()
         : [Math.floor(sch.exacte / pas) * pas, Math.ceil(sch.exacte / pas) * pas].map(function (x) { return Math.max(x, dMin); });
-      var dansZ = function (x) { var cc = x * cle(sch), f = fenetre(sch); return cc >= f.bas && cc <= f.haut; };
+      // candidates en plus : dose la plus haute et dose la plus basse qui restent dans la zone (sous le seuil toxique)
+      if (!(c.dosesUnitaires && !sch.continu)) {
+        var txs = surPic ? null : tox(sch), lim = Math.min(haut(sch), txs != null ? 0.999 * txs : Infinity);
+        [Math.floor(lim / cle(sch) / pas) * pas, Math.ceil(c.ymin / cle(sch) / pas) * pas].forEach(function (x) { if (x >= dMin && cands.indexOf(x) < 0) cands.push(x); });
+      }
+      var dansZ = function (x) { return accepte(x * cle(sch), sch) && !(c.doseMax && !sch.continu && x > c.doseMax.adm); }; // dose unitaire max respectée dès le choix
       // dans la fenêtre d'abord ; cible dans la zone : rester dans la zone ; puis atteindre la cible ; puis la plus proche de la cible
       var atteint = function (x) { return atteintCible(x * cle(sch)); }, enZone = function (x) { return R.cible >= c.ymin && R.cible <= haut(sch) && dansZone(x * cle(sch), sch); };
       cands.sort(function (a, b) { return (dansZ(b) - dansZ(a)) || (enZone(b) - enZone(a)) || (atteint(b) - atteint(a)) || (dansZ(a) ? Math.abs(a * cle(sch) - R.cible) - Math.abs(b * cle(sch) - R.cible) : b - a); }); // dans la fenêtre : celle qui atteint la cible, puis la plus faible ; en dehors : la dose au-dessus
@@ -3649,8 +3652,8 @@ cloxa_CHV2025 <- list(
     var derD = R.d.doses.filter(function (x) { return x.montant > 0; }).pop();
     if (stp && derD && derD.duree < 12) {
       var D0 = derD.montant, candidats = schemas.filter(function (x) { return !x.continu && !(c.doseMax && D0 > c.doseMax.adm); }).map(function (x) {
-        var cc = D0 * cle(x), rr = D0 * x.res1, f0 = fenetre(x);
-        return { x: x, cc: cc, rr: rr, ok: cc >= f0.bas && cc <= f0.haut && !(seuilRes != null && rr > seuilRes) };
+        var cc = D0 * cle(x), rr = D0 * x.res1;
+        return { x: x, cc: cc, rr: rr, ok: accepte(cc, x) && !(seuilRes != null && rr > seuilRes) };
       }).filter(function (y) { return y.ok; }).sort(function (a, b) { return (dansZone(b.cc, b.x) - dansZone(a.cc, a.x)) || (atteintCible(b.cc) - atteintCible(a.cc)) || (a.x.f - b.x.f); }); // dans la zone, puis cible atteinte, puis l'intervalle le plus long
       memeDose = '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #b7dfc3;font-size:14px">' + (candidats.length
         ? '• <b>Garder ' + dz(D0) + ' mg et adapter l’intervalle : ' + dz(D0) + ' mg' + unite(candidats[0].x) + '</b>' + (candidats[0].x.f >= 1 ? ' (toutes les ' + arr(24 / candidats[0].x.f, 1) + ' h)' : '') + ' → ' + (surPic ? 'pic ' : 'résiduelle ') + fmt(candidats[0].cc) + ' ' + U() + (surPic ? ', résiduelle ' + fmt(candidats[0].rr) + ' ' + U() : '') + (sousCible(candidats[0].cc, candidats[0].x) ? ' <span style="font-size:11.5px;color:#9c5700">un peu sous la cible</span>' : '')
