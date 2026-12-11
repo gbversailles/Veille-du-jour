@@ -48,6 +48,17 @@ ok(repris.length===0, 'sauvegarde puis reprise identique, pour toutes les moléc
 { const {W,D,$,val,vis}=page('dalbavancine'); D.querySelector('.onglet[data-onglet="priori"]').click(); D.querySelector('[data-sexe="H"]').click(); val('age',60); val('poids',70);
   D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click()); if (vis('#p-cov')) val('p-cov',80); $('calculer-priori').click();
   const t=$('graphe-priori').textContent; ok(/Temps \(jours\)/.test(t) && Math.max(...(t.match(/\d+/g)||[0]).map(Number))>=42, 'dalbavancine a priori : graphique sur plusieurs administrations (axe en jours)'); }
+// 3 ter. graphique : seule la proposition la plus proche est cochée ; aucun schéma retenu ; estimation non fiable
+function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySelector('[data-mode="heures"]').click(); D.querySelector('[data-sexe="F"]').click(); val('age',67); val('poids',69.5);
+  for (const t of [0,8,16]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',180); $('ajouter-dose').click(); }
+  for (const [t,c] of concs) { val('c-temps',t); val('c-conc',c); $('ajouter-conc').click(); } val('cible-stp-val',cible); $('calculer-stp').click(); return P; }
+{ const {D,$}=cefo([[24.5,8]],25), coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked);
+  ok(coches.length===1 && /la plus proche/.test($('schemas-stp').textContent) && [...D.querySelectorAll('#schemas-stp tr.ecarte')].every(x=>x.hidden), 'une seule proposition tracée par défaut, schémas non retenus repliés'); }
+{ const {D,$}=cefo([[24.5,8]],69), enc=D.querySelector('#schemas-stp .reco');
+  ok(/Schéma le plus proche/.test(enc.textContent) && /rouge/.test(enc.style.borderColor) && !/dose max/.test(enc.textContent), 'aucun schéma retenu : le plus proche affiché (administrable, non toxique), encadré rouge'); }
+{ const {D,$}=cefo([[9.5,60],[15.5,3]],25), enc=D.querySelector('#schemas-stp .reco');
+  ok(/Estimation non fiable/.test(enc.textContent) && /rouge/.test(enc.style.borderColor), 'concentrations éloignées de la prédiction : estimation signalée non fiable'); }
+{ const {$}=cefo([[24.5,8]],25); ok(!/non fiable/.test($('schemas-stp').textContent), 'ajustement correct : pas d’alerte de fiabilité'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));

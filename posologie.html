@@ -3011,7 +3011,8 @@ cloxa_CHV2025 <- list(
     L.push('Administrations : ' + d.doses.map(function (x) { return fr(x.montant, 0) + ' mg' + (x.voie === 'oral' ? ' per os' : x.duree > 0 ? ' en ' + fr(x.duree, 2) + ' h' : ' IV') + ' à ' + quand(x.t); }).join(' ; '));
     if (d.obs.length) L.push('Concentrations : ' + d.obs.map(function (o) { return fr(o.c, 2) + ' ' + U() + ' à ' + quand(o.t); }).join(' ; '));
     L.push('Paramètres individuels : Cl ' + fr(p.CL, 2) + ' L/h, Vc ' + fr(p.V1, 1) + ' L, ' + texteDemi(p, M.demiVie(ref.modele, p)).replace(/\./g, ','));
-    var listeSch = (R.schemas || []).map(function (x) { return x.dose + (x.continu ? ' mg/24 h en perfusion continue' : ' mg ' + x.lib) + ' (' + fr(x.conc, 1) + ' ' + U() + ')'; }).join(' ; ') || 'aucun schéma simple dans la zone';
+    var listeSch = (R.schemas || []).map(function (x) { return x.dose + (x.continu ? ' mg/24 h en perfusion continue' : ' mg ' + x.lib) + ' (' + fr(x.conc, 1) + ' ' + U() + ')'; }).join(' ; ') || ('aucun schéma simple dans la zone' + (R.plusProche ? ' ; le plus proche : ' + R.plusProche.dose + (R.plusProche.continu ? ' mg/24 h en perfusion continue' : ' mg ' + R.plusProche.lib) + ' (' + fr(R.plusProche.conc, 1) + ' ' + U() + ')' : ''));
+    if (R.nonFiable) L.push('⚠️ ' + R.nonFiable);
     if (R.equilibre) L.push('Schémas à l’équilibre pour viser ' + fr(R.cible, 1) + ' ' + U() + ' : ' + listeSch);
     else if (R.sansDose) L.push('Recommandation : pas de nouvelle administration à ' + quand(R.tDose) + ' (concentration prédite sans dose ' + fr(R.concSansDose, 2) + ' ' + U() + ' pour une cible de ' + fr(R.cible, 1) + ' ' + U() + (R.attente > 0 ? ' ; cible atteinte vers ' + quand(R.attente) : '') + ')');
     else L.push('Recommandation : ' + R.dose + ' mg ' + frequence(inter) + ', ' + texteVoie(fr(R.duree, 2)) + ' (nouvelle administration à ' + quand(R.tDose) + '), pour une concentration de ' + fr(R.cible, 1) + ' ' + U() + ' à ' + quand(R.tPlvt) + (texteCible('stp') ? ' — ' + texteCible('stp') : ''));
@@ -3029,7 +3030,7 @@ cloxa_CHV2025 <- list(
     L.push('Paramètres de population : Cl ' + fr(p.CL, 2) + ' L/h, Vc ' + fr(p.V1, 1) + ' L');
     if (R.precis) L.push('Schéma précis : ' + R.dose + ' mg ' + frequence(R.inter) + ', ' + texteVoie(fr(R.duree, 2)) + ', pour une concentration de ' + fr(R.cible, 1) + ' ' + U() + ' à H' + fr(R.tPlvt, 1));
     L.push('Schémas à l’équilibre pour viser ' + fr(R.cible, 1) + ' ' + U() + (texteCible('priori') ? ' (' + texteCible('priori') + ')' : '') + ' : ' +
-      ((R.schemas || []).map(function (x) { return x.dose + (x.continu ? ' mg/24 h en perfusion continue' : ' mg ' + x.lib) + ' (' + fr(x.conc, 1) + ' ' + U() + ')'; }).join(' ; ') || 'aucun schéma simple dans la zone'));
+      ((R.schemas || []).map(function (x) { return x.dose + (x.continu ? ' mg/24 h en perfusion continue' : ' mg ' + x.lib) + ' (' + fr(x.conc, 1) + ' ' + U() + ')'; }).join(' ; ') || ('aucun schéma simple dans la zone' + (R.plusProche ? ' ; le plus proche : ' + R.plusProche.dose + (R.plusProche.continu ? ' mg/24 h en perfusion continue' : ' mg ' + R.plusProche.lib) + ' (' + fr(R.plusProche.conc, 1) + ' ' + U() + ')' : ''))));
     L.push('Outil d’adaptation posologique, version ' + VERSION_APPLI);
     return L.join('\n');
   }
@@ -3110,7 +3111,7 @@ cloxa_CHV2025 <- list(
     CASES_GRAPHE.forEach(function (id) { o.affichage.cases[id] = $(id).checked; });
     return JSON.parse(JSON.stringify(o));
   }
-  var CLES_AFFICHAGE = ['schemasVus', 'testVus', 'plusIntervalles', 'intervallePerso', 'tableOuvert', 'testOuvert', 'doseSchemas', 'dureeSchemas', 'prolonge'];
+  var CLES_AFFICHAGE = ['voirEcartes', 'schemasVus', 'testVus', 'plusIntervalles', 'intervallePerso', 'tableOuvert', 'testOuvert', 'doseSchemas', 'dureeSchemas', 'prolonge'];
   var CASES_GRAPHE = ['aff-poursuite', 'aff-eq', 'aff-incert'];
   // Reprise : saisie remise en place puis résultats recalculés (graphiques et schémas actifs), comparés au compte-rendu enregistré
   function reprendreAdaptation(o) {
@@ -3465,6 +3466,15 @@ cloxa_CHV2025 <- list(
   }
   function schemasStp() { schemasRendu('stp'); }
   // Contrôle des concentrations saisies : plausibilité (prédiction de population) et ajustement (prédiction individuelle)
+  // Plus grand écart relatif entre concentrations mesurées et prédictions individuelles (null sans dosage)
+  function ecartObs(R) {
+    if (!R || !R.d || !R.d.obs || !R.d.obs.length) return null;
+    var ip = R.d.obs.map(function () { return 0; });
+    R.res.forEach(function (r, j) { (r.residus || []).forEach(function (x, k) { ip[k] += R.w[j] * x.pred; }); });
+    return Math.max.apply(null, R.d.obs.map(function (o, k) { return o.c > 0 ? Math.abs(ip[k] - o.c) / o.c : 0; }));
+  }
+  var SEUIL_NON_FIABLE = 0.5;
+  function texteNonFiable(e) { return 'Estimation non fiable : concentration' + (etat.resultatsStp && etat.resultatsStp.d.obs.length > 1 ? 's mesurées très éloignées' : ' mesurée très éloignée') + ' de la prédiction du modèle (écart jusqu’à ' + Math.round(e * 100) + ' %). Vérifier horaires, doses et prélèvement ; ne pas utiliser ces posologies telles quelles.'; }
   function qualiteStp() {
     var R = etat.resultatsStp, z = $('qualite-stp'); if (!R || !R.d.obs.length) { z.innerHTML = ''; return; }
     var obs = R.d.obs, ipred = obs.map(function () { return 0; }), ppred = obs.map(function () { return 0; });
@@ -3577,13 +3587,33 @@ cloxa_CHV2025 <- list(
     if (!(D > 0)) { var premier = schemas.filter(function (x) { return x.coherent; })[0] || schemas[0]; D = premier.prop; }
     var trace = S.traceSchemas || 'prop';
     var ok = schemas.filter(function (x) { return x.coherent; });
-    // schémas retenus cochés par défaut sur le graphique (à chaque nouveau calcul)
-    if (!S.schemasVus) { S.schemasVus = {}; ok.forEach(function (x) { S.schemasVus[x.key] = true; }); }
+    // proposition la plus proche de la cible (parmi les retenus ; sinon parmi les schémas non toxiques et administrables)
+    var proche = function (l) { return l.slice().sort(function (a, b) { return (Math.abs(a.concProp - R.cible) - Math.abs(b.concProp - R.cible)) || (a.quot - b.quot); })[0] || null; };
+    var nonToxiques = schemas.filter(function (x) { var t = tox(x); return !x.tropFort && !(t != null && !surPic && x.concProp >= t) && !(seuilRes != null && !x.continu && x.resProp > seuilRes); });
+    var meilleur = ok.length ? proche(ok) : proche(nonToxiques);
+    if (!ok.length && !meilleur) {
+      // tout est toxique ou non administrable : pour chaque schéma administrable, dose arrondie vers le bas qui reste sous le seuil,
+      // et on garde celui qui s'approche le plus de la cible (par en dessous)
+      var sousSeuil = schemas.filter(function (x) { return !x.tropFort; }).map(function (x) {
+        var pas = c.pasDose ? (x.continu && x.exacte >= 1500 ? 1000 : c.pasDose) : palier(x.exacte), lim = surPic ? Infinity : tox(x) != null ? tox(x) : Infinity;
+        var dmax = c.dosesUnitaires && !x.continu ? Math.max.apply(null, c.dosesUnitaires.filter(function (d) { return d * cle(x) < lim; }).concat([0])) : Math.floor(Math.min(x.exacte, lim / cle(x) * 0.999) / pas) * pas;
+        if (seuilRes != null && !x.continu) dmax = Math.min(dmax, Math.floor(seuilRes / x.res1 / pas) * pas);
+        return { x: x, d: dmax, cc: dmax * cle(x) };
+      }).filter(function (y) { return y.d >= Math.max(c.doseMin || 0, 1); }).sort(function (a, b) { return b.cc - a.cc; })[0];
+      if (sousSeuil) { var xm = sousSeuil.x; xm.prop = sousSeuil.d; xm.concProp = xm.prop * cle(xm); xm.resProp = xm.prop * xm.res1; xm.quot = xm.prop * (xm.continu ? 1 : xm.f); meilleur = xm; }
+    }
+    // seule la meilleure proposition est tracée par défaut (les autres se cochent dans le détail des schémas)
+    var vusParDefaut = !S.schemasVus;
+    if (!S.schemasVus) { S.schemasVus = {}; if (meilleur) S.schemasVus[meilleur.key] = true; }
     schemas.forEach(function (sch) { sch.doseGraphe = sch.prop; });
     R.doseTest = D; if (!S.testVus) S.testVus = {};
     var montrerPic = surPic || !!c.afficherPic;
     var dz = function (x) { return arr(x, x < 10 ? 1 : 0); };
     var voir = function (sch) { return '<td class="centre"><input type="checkbox" data-sch="' + sch.key + '"' + (S.schemasVus[sch.key] ? ' checked' : '') + ' title="Afficher sur le graphique" style="width:auto"></td>'; };
+    var statutSch = function (sch) {
+      var zp = etatZ(sch.concProp, sch);
+      return sch.coherent ? pastille('retenu', '#146c43', '#d1e7dd') + (zp[1] === '#9c5700' ? ' ' + pastille('au-dessus de la zone', '#9c5700', '#fff3cd') : '') : sch.tropFort ? pastille('> dose max', '#842029', '#f8d7da') : sch.irrealiste ? pastille('peu réaliste', '#842029', '#f8d7da') : seuilRes != null && !sch.continu && sch.resProp > seuilRes ? pastille('résiduelle > ' + seuilRes, '#842029', '#f8d7da') : pastille(zp[0], '#842029', '#f8d7da');
+    };
     var pastille = function (txt, coul, fond) { return '<span style="display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px;color:' + coul + ';background:' + fond + ';white-space:nowrap">' + txt + '</span>'; };
     // aucun intervalle ne convient (cible au pic, résiduelle trop haute) : délai de réadministration après une dose
     var delai = '';
@@ -3611,22 +3641,30 @@ cloxa_CHV2025 <- list(
         : '<span class="note">La dose actuelle (' + dz(D0) + ' mg) n’atteint la cible avec aucun intervalle simple sans dépasser le seuil.</span>') + '</div>';
     }
     var noteSch = c.noteSchemas ? '<div class="note" style="margin:-2px 0 6px">' + c.noteSchemas + '</div>' : '';
-    var encadre = '<div class="reco" style="text-align:left;padding:10px 14px;margin-bottom:6px' + (ok.length ? '' : ';border-color:var(--rouge)') + '"><h5 style="text-align:center">' + (stp && !R.equilibre ? 'POSOLOGIES À L’ÉQUILIBRE POUR VISER ' : 'POSOLOGIES PROPOSÉES POUR VISER ') + fmt(R.cible) + ' ' + U() + '</h5>' + noteSch +
-      (ok.length ? ok.map(function (x) { return '<div style="margin:4px 0;font-size:14px">• ' + ligneOk(x) + '</div>'; }).join('')
-        : '<div style="color:var(--rouge)">Aucun schéma simple ne place la concentration dans la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (seuilRes != null ? ' avec une résiduelle < ' + seuilRes + ' ' + U() : '') + '.</div>') + delai + memeDose + '</div>';
+    var ecart = stp ? ecartObs(R) : null, nonFiable = ecart != null && ecart > SEUIL_NON_FIABLE;
+    var avertFiab = nonFiable ? '<div style="margin:6px 0 2px;padding:6px 8px;border-radius:4px;background:#fff5f5;color:var(--rouge);font-size:13px;font-weight:600">⚠️ ' + texteNonFiable(ecart) + '</div>' : '';
+    var repere = ' <span style="font-size:11.5px;color:#146c43;white-space:nowrap">★ la plus proche de la cible (sur le graphique)</span>';
+    if (delai && vusParDefaut) S.schemasVus = {}; // aminosides : la proposition est la dose unique, pas un schéma
+    var lignePlusProche = !ok.length && meilleur && !delai ? '<div style="margin:6px 0 2px;font-size:14px">Schéma le plus proche : • ' + ligneOk(meilleur) + ' ' + statutSch(meilleur) + ' <span class="note">(sur le graphique)</span></div>' : '';
+    R.plusProche = !ok.length && meilleur && !delai ? { lib: meilleur.continu ? 'perfusion continue' : meilleur.f + ' fois/j', dose: meilleur.prop, continu: meilleur.continu, conc: meilleur.concProp } : null;
+    R.nonFiable = nonFiable ? texteNonFiable(ecart) : null;
+    var encadre = '<div class="reco" style="text-align:left;padding:10px 14px;margin-bottom:6px' + (ok.length && !nonFiable ? '' : ';border-color:var(--rouge)') + '"><h5 style="text-align:center">' + (stp && !R.equilibre ? 'POSOLOGIES À L’ÉQUILIBRE POUR VISER ' : 'POSOLOGIES PROPOSÉES POUR VISER ') + fmt(R.cible) + ' ' + U() + '</h5>' + noteSch +
+      avertFiab +
+      (ok.length ? ok.map(function (x) { return '<div style="margin:4px 0;font-size:14px">• ' + ligneOk(x) + (ok.length > 1 && x === meilleur ? repere : '') + '</div>'; }).join('')
+        : '<div style="color:var(--rouge)">Aucun schéma simple ne place la concentration dans la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (seuilRes != null ? ' avec une résiduelle < ' + seuilRes + ' ' + U() : '') + '.</div>' + lignePlusProche) + delai + memeDose + '</div>';
     // ---- 1. schémas proposés (dose arrondie pour la cible) ----
     var h = encadre + '<details class="plie bloc-schemas"' + (S.tableOuvert ? ' open' : '') + ' id="plie-tab' + sfx + '"><summary>Détail des schémas pour viser ' + fmt(R.cible) + ' ' + U() + (R.equilibre ? '' : ' à l’équilibre') + ' (tous les schémas, choix des courbes)</summary><div style="margin-top:6px"></div>' +
       (ok.length ? '' : '<div style="color:var(--rouge);font-size:13px;margin:4px 0 8px">Aucun schéma simple ne place la concentration dans la zone' + (seuilRes != null ? ' avec une résiduelle < ' + seuilRes + ' ' + U() : '') + '.</div>') +
       '<table class="table-schemas"><thead><tr><th style="width:34px" title="Afficher sur le graphique">Voir</th><th>Schéma</th><th>Dose proposée</th><th>' + (surPic ? 'Pic' : 'Concentration') + ' prédit' + (surPic ? '' : 'e') + '</th></tr></thead><tbody>';
     var ordre = ok.concat(schemas.filter(function (x) { return !x.coherent; }));
+    var nEcartes = ordre.length - ok.length, voirEcartes = !ok.length || !!S.voirEcartes;
     ordre.forEach(function (sch) {
-      var zp = etatZ(sch.concProp, sch), retenu = sch.coherent;
-      var statut = retenu ? pastille('retenu', '#146c43', '#d1e7dd') + (zp[1] === '#9c5700' ? ' ' + pastille('au-dessus de la zone', '#9c5700', '#fff3cd') : '') : sch.tropFort ? pastille('> dose max', '#842029', '#f8d7da') : sch.irrealiste ? pastille('peu réaliste', '#842029', '#f8d7da') : seuilRes != null && !sch.continu && sch.resProp > seuilRes ? pastille('résiduelle > ' + seuilRes, '#842029', '#f8d7da') : pastille(zp[0], '#842029', '#f8d7da');
-      h += '<tr class="' + (retenu ? 'retenu' : 'ecarte') + '">' + voir(sch) + '<td>' + sch.lib + (sch.continu || oral() ? '' : '<br><span class="note">perf. ' + arr(dureeInt, 2) + ' h</span>') + '</td>' +
+      var retenu = sch.coherent, statut = statutSch(sch);
+      h += '<tr class="' + (retenu ? 'retenu' : 'ecarte') + '"' + (!retenu && !voirEcartes ? ' hidden' : '') + '>' + voir(sch) + '<td>' + sch.lib + (sch.continu || oral() ? '' : '<br><span class="note">perf. ' + arr(dureeInt, 2) + ' h</span>') + '</td>' +
         '<td><b>' + dz(sch.prop) + ' mg</b>' + unite(sch) + '<br><span class="note">exact ' + dz(sch.exacte) + ' mg</span></td>' +
         '<td>' + fmt(sch.concProp) + ' ' + U() + (surPic && !sch.continu ? '<br><span class="note">rés. </span>' + resTxt(sch.resProp) : '') + '<br>' + statut + '</td></tr>';
     });
-    h += '</tbody></table><div class="note" style="margin-top:4px">Doses arrondies à un palier rond, état d’équilibre, ' + (stp ? 'paramètres estimés du patient' : 'paramètres de population (a priori)') + '. Retenu : au moins la cible (' + fmt(0.985 * R.cible) + ' ' + U() + ' toléré)' + (c.tox && !surPic ? '' : ', au plus ' + (R.cible <= c.ymax ? 'le haut de la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (c.ymaxContinu ? ' (' + c.ymaxContinu + ' en continu)' : '') : '1,25 × la cible')) + (seuilRes != null ? ', résiduelle < ' + seuilRes + ' ' + U() : '') +
+    h += '</tbody></table>' + (ok.length && nEcartes ? '<button type="button" class="btn petit contour" id="voir-ecartes' + sfx + '" style="margin-top:6px">' + (voirEcartes ? '− Masquer les schémas non retenus' : '+ Schémas non retenus (' + nEcartes + ')') + '</button>' : '') + '<div class="note" style="margin-top:4px">Doses arrondies à un palier rond, état d’équilibre, ' + (stp ? 'paramètres estimés du patient' : 'paramètres de population (a priori)') + '. Retenu : au moins la cible (' + fmt(0.985 * R.cible) + ' ' + U() + ' toléré)' + (c.tox && !surPic ? '' : ', au plus ' + (R.cible <= c.ymax ? 'le haut de la zone ' + c.ymin + '–' + c.ymax + ' ' + U() + (c.ymaxContinu ? ' (' + c.ymaxContinu + ' en continu)' : '') : '1,25 × la cible')) + (seuilRes != null ? ', résiduelle < ' + seuilRes + ' ' + U() : '') +
       (c.tox && !surPic ? ', sous le seuil toxique du référentiel (' + c.tox.res + ' ' + U() + ' en résiduelle' + (c.tox.continu !== c.tox.res ? ', ' + c.tox.continu + ' en continu' : '') + ')' : '') + ', en discontinu dose sur 24 h au plus 3 fois celle du schéma discontinu retenu le plus économe' + (c.doseMax ? ', dose unitaire max ' + c.doseMax.adm + ' mg en discontinu (pas de plafond en continu)' : '') + (c.pasDose ? ', doses arrondies à ' + c.pasDose + ' mg' : '') + '. Les schémas cochés sont tracés sur le graphique (3 jours à partir de ' + (!stp ? 'la première administration).' : (R.equilibre ? 'la fin des données' : 'la nouvelle administration') + ', doses déjà reçues comprises).') + '</div></details>';
     // ---- 2. tester une autre dose (ouvert par défaut) ----
     h += '<details class="plie bloc-schemas"' + (S.testOuvert ? ' open' : '') + ' id="plie-test' + sfx + '"><summary>Tester une autre dose</summary>' +
@@ -3654,6 +3692,7 @@ cloxa_CHV2025 <- list(
     if ($('plus-int' + sfx)) $('plus-int' + sfx).addEventListener('click', function () { S.plusIntervalles = !S.plusIntervalles; S.testOuvert = true; schemasRendu(onglet); redessiner(); });
     if ($('int-perso' + sfx)) $('int-perso' + sfx).addEventListener('change', function () { var tx = String(this.value).trim().toLowerCase(), v = nb(tx.replace(/\s*(sem(aines?)?|s|j(ours?)?|h)$/, '')); if (/(s|sem|semaines?)$/.test(tx)) v *= 168; else if (/(j|jours?)$/.test(tx)) v *= 24; S.intervallePerso = v >= 1 && v <= 2016 ? Math.round(v) : null; S.testOuvert = true; schemasRendu(onglet); redessiner(); });
     $('plie-tab' + sfx).addEventListener('toggle', function () { S.tableOuvert = this.open; });
+    if ($('voir-ecartes' + sfx)) $('voir-ecartes' + sfx).addEventListener('click', function () { S.voirEcartes = !S.voirEcartes; S.tableOuvert = true; schemasRendu(onglet); });
     $('schemas-dose' + sfx).addEventListener('change', function () { S.doseSchemas = nb(this.value); schemasRendu(onglet); redessiner(); });
     if ($('schemas-duree' + sfx)) $('schemas-duree' + sfx).addEventListener('change', function () { var v = nb(this.value); if (v > 0 && v < 24) { S.dureeSchemas = v; schemasRendu(onglet); } });
   }
