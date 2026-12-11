@@ -138,7 +138,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
     <div class="champ"><label for="modele">Modèle pharmacocinétique :</label><select id="modele"></select></div>
     <div class="champ champ-sauv"><label>&nbsp;</label><button class="btn contour" id="btn-sauvegardes" type="button" title="Reprendre une adaptation sauvegardée"><span class="lib-long">Adaptations sauvegardées</span><span class="lib-court">Sauvegardes</span></button></div>
   </div>
-  <div class="entete-liens"><button class="btn petit contour-rouge" id="tout-effacer" type="button">Effacer toutes les données</button><a href="./">Veille du jour</a><a href="referentiel.html" id="lien-ref" target="_blank" rel="noopener">Référentiel STP ↗</a></div>
+  <div class="entete-liens"><button class="btn contour-rouge" id="tout-effacer" type="button" style="font-size:14px;font-weight:600;padding:7px 14px">Effacer toutes les données</button><a href="./">Veille du jour</a><a href="referentiel.html" id="lien-ref" target="_blank" rel="noopener">Référentiel STP ↗</a></div>
 </div>
 <div class="contenu">
   <div id="note-modele" class="note" style="margin:0 0 10px"></div>
@@ -233,9 +233,6 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
             <div><b>Saisie des données :</b><br>• Il est possible de renseigner une ou plusieurs doses ainsi qu’un ou plusieurs dosages<br>• Les champs peuvent être vides, une ligne vide est ajoutée automatiquement<br>• Ne pas renseigner dose et concentration sur la même ligne<br>• Covariable vide : valeur de la ligne précédente (ou valeur par défaut)</div>
             <div><b id="aide-colonnes">Doses multiples (colonnes 6-7) :</b><br>• Permet de définir des administrations répétées<br>• Calcul du temps pour la ligne suivante :<br><b>T = (Nb doses + 1) × Interdose</b></div>
           </div>
-          </details>
-          <details class="plie" id="menu-plus"><summary>Plus d’options (dossier, export CSV, effacer le tableau)</summary>
-            <div class="groupe" style="margin-top:10px;flex-wrap:wrap"><button class="btn contour" id="enregistrer-dossier" type="button">Enregistrer le dossier</button><button class="btn contour" id="ouvrir-dossier" type="button">Ouvrir un dossier</button><input type="file" id="fichier-dossier" accept=".json,application/json" hidden><button class="btn contour" id="export-csv" type="button">Exporter CSV</button><button class="btn contour-rouge" id="effacer-tableau" type="button">Effacer le tableau</button></div>
           </details>
         </div>
       </div>
@@ -2729,7 +2726,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11 17:10';
+  var VERSION_APPLI = '2026-12-11 17:20';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
@@ -2990,13 +2987,6 @@ cloxa_CHV2025 <- list(
     toast('Équilibre ajouté : ' + $('eq-info').textContent);
   });
   $('eq-desactiver').addEventListener('click', function () { etat.lignes = etat.lignes.filter(function (l) { return !l.equilibre; }); etat.eq = null; $('zone-eq').hidden = true; majSigneEq(); dessinerTableau(); invalider(); toast('Mode équilibre désactivé et ligne retirée'); });
-  $('effacer-tableau').addEventListener('click', function () { etat.lignes = []; etat.ref = null; etat.eq = null; $('zone-eq').hidden = true; majSigneEq(); dessinerTableau(); invalider(); toast('Tableau réinitialisé.'); });
-  $('export-csv').addEventListener('click', function () {
-    var lignes = etat.lignes.filter(function (l) { return !estVide(l); });
-    var csv = [colonnes().map(titreCol).join(';')].concat(lignes.map(function (l) { return colonnes().map(function (c) { return String(l[c[0]] || '').replace('.', ','); }).join(';'); })).join('\r\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = mol().libelle + '_STP_' + $('modele').value + '_' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
-  });
 
   // ---------- Compte-rendu à copier (texte simple, sans donnée nominative) ----------
   function refTexte(m) { return m.reference + (m.doi ? ', doi:' + m.doi : ''); }
@@ -3074,19 +3064,6 @@ cloxa_CHV2025 <- list(
     CHAMPS_DOSSIER.concat(CHAMPS_PRIORI).forEach(function (id) { dossier.champs[id] = $(id).value; });
     return JSON.parse(JSON.stringify(dossier));
   }
-  $('enregistrer-dossier').addEventListener('click', function () {
-    var dossier = dossierActuel();
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(dossier, null, 1)], { type: 'application/json' }));
-    a.download = 'Dossier_' + mol().libelle.replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
-    toast('Dossier enregistré (aucune donnée nominative).');
-  });
-  $('ouvrir-dossier').addEventListener('click', function () { $('fichier-dossier').value = ''; $('fichier-dossier').click(); });
-  $('fichier-dossier').addEventListener('change', function () {
-    var f = this.files[0]; if (!f) return;
-    var lecteur = new FileReader();
-    lecteur.onload = function () { try { var o = JSON.parse(lecteur.result); if (o && o.resultats) reprendreAdaptation(o); else ouvrirDossier(o); } catch (e) { toast('Fichier illisible : ' + e.message, true); } };
-    lecteur.readAsText(f);
-  });
   function ouvrirDossier(o) {
     if (!o || o.format !== 'dossier-posologie') throw new Error('ce n’est pas un dossier de l’appli');
     if (!MOLS[o.molecule]) throw new Error('molécule inconnue (' + o.molecule + ')');
