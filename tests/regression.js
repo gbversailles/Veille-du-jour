@@ -76,6 +76,10 @@ function cefo(concs, cible) { const P=page('cefotaxime'), {D,$,val}=P; D.querySe
   for (const t of [0,12]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',70); $('ajouter-dose').click(); } val('c-temps',23.5); val('c-conc',8); $('ajouter-conc').click(); $('calculer-stp').click();
   const enc=D.querySelector('#schemas-stp .reco'); ok(/avec prudence/.test(enc.textContent) && !/non fiable/.test(enc.textContent), 'écart de 20 à 50 % : alerte orange « à interpréter avec prudence »'); }
 { const {W}=page('clozapine'); ok(W.MOLECULES_PK.clozapine.unite==='µg/L' && W.MOLECULES_PK.clozapine.ymin===200, 'clozapine en µg/L (zone 200–600)'); }
+{ const {D,$,val}=page('vancomycine'); D.querySelector('[data-mode="heures"]').click(); val('poids',75); D.querySelectorAll('[data-binaire][data-val="0"]').forEach(b=>b.click());
+  for (const t of [0,12]) { val('d-temps',t); val('d-dose',1000); val('d-duree',1); val('d-cov',70); $('ajouter-dose').click(); } val('c-temps',23.5); val('c-conc',8); $('ajouter-conc').click(); $('calculer-stp').click();
+  const coches=[...D.querySelectorAll('#schemas-stp [data-sch]')].filter(x=>x.checked).map(x=>x.dataset.sch);
+  ok(coches.join()==='f12' && /même rythme/.test($('schemas-stp').textContent), 'patient à 1 g × 2/j : proposition tracée au même intervalle (12 h)'); }
 // 4. cohérence de l'affichage quand on change de molécule ou de modèle
 { const {W,D,$}=page(); let pb=0;
   for (const k of Object.keys(W.MOLECULES_PK)) { $('molecule').value=k; $('molecule').dispatchEvent(new W.Event('change'));
