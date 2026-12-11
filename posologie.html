@@ -36,7 +36,7 @@ details.plie>.details{margin-top:8px}
 .carte>.corps{padding:14px 16px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
 input,select{width:100%;border:1px solid #ced4da;border-radius:4px;padding:6px 8px;font:inherit;font-size:14px;background:#fff;color:var(--texte)}
-input.date,input.heure{border:1.5px solid #e8a0a6;background:#fffafa}
+input.date,input.heure{border:1.5px solid #e8a0a6;background:#fffafa;font-weight:600}
 .section.deja input.date,.section.deja input.heure,input.date.modifie,input.heure.modifie{border:1px solid #ced4da;background:#fff}
 .requis input:placeholder-shown,.requis.vide input{border:1.5px solid #e8a0a6;background:#fffafa}
 .requis.rempli input:placeholder-shown{border:1px solid #ced4da;background:#fff}
@@ -112,9 +112,7 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.ouvert{display:flex}
 .entete-choix .champ-sauv{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end}
-.pastille-cov{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;letter-spacing:.03em;margin-right:4px}
-.cov-CREAT .pastille-cov{background:#6f42c1}.cov-CLCR .pastille-cov{background:#0b7285}
-.cov-CREAT input{border-left:4px solid #6f42c1 !important}.cov-CLCR input{border-left:4px solid #0b7285 !important}
+.mot-cov{font-weight:700}.cov-CREAT .mot-cov{color:#6f42c1}.cov-CLCR .mot-cov{color:#0b7285}
 .alerte-cov{font-size:11.5px;color:#9c5700;margin-top:2px}
 .lib-court{display:none}@media (max-width:700px){.lib-long{display:none}.lib-court{display:inline}}
 .modal .boite.etroite{width:min(640px,96vw)}
@@ -197,13 +195,13 @@ details.avance summary{cursor:pointer;color:var(--bleu);font-weight:600;font-siz
                 <div class="cote mode-dates"><div><label>Date :</label><input class="date" type="date" id="d-date"></div><div><label>Heure :</label><input class="heure" type="time" id="d-heure" step="300"></div></div>
                 <div class="mode-heures" hidden><label>Temps depuis T0 (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-temps" step="0.1"></div>
                 <div class="cote" style="margin-top:6px"><div class="requis" id="zone-d-dose" style="flex:1.5"><label>Dose (mg) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-dose" placeholder=" "></div><div id="zone-d-voie" hidden><label for="d-voie">Voie :</label><select id="d-voie"><option value="PO">Per os</option><option value="IV">IV</option></select></div><div class="requis" id="zone-d-duree"><label>Durée perf. (h) :</label><input type="text" inputmode="decimal" autocomplete="off" id="d-duree" step="0.1" placeholder=" "></div></div>
+                <div class="requis" id="zone-d-cov" style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="d-cov" placeholder=" "></div>
+                <div class="centre" style="margin-top:8px"><button class="btn" id="ajouter-dose" type="button">Ajouter cette dose</button></div>
                 <details class="plie regle3" id="regle3"><summary>Règle de 3 : dose réellement perfusée sur une durée</summary>
                   <div class="note" style="margin:4px 0">Pour une perfusion arrêtée avant la fin, ou pour découper une perfusion continue au moment d’un prélèvement : dose du segment = débit × durée du segment. En cas de découpage, saisir aussi le segment suivant avec le même débit (un seul segment de bout en bout donne le même résultat).</div>
                   <div class="cote"><div><label>Dose prévue (mg)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-dose"></div><div><label>sur (h)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-duree" step="0.1"></div><div><label>perfusée pendant (h)</label><input type="text" inputmode="decimal" autocomplete="off" id="r3-reel" step="0.1"></div></div>
                   <div class="centre" style="margin-top:6px"><span id="r3-resultat">—</span> <button class="btn petit contour" id="r3-utiliser" type="button" disabled>Utiliser</button></div>
                 </details>
-                <div class="requis" id="zone-d-cov" style="margin-top:6px"><label class="lib-cov"></label><input type="text" inputmode="decimal" autocomplete="off" id="d-cov" placeholder=" "></div>
-                <div class="centre" style="margin-top:8px"><button class="btn" id="ajouter-dose" type="button">Ajouter cette dose</button></div>
               </div>
               <div class="section">
                 <h4>Saisie de concentration</h4>
@@ -2729,7 +2727,7 @@ cloxa_CHV2025 <- list(
     if (valides.length > 1) { var o = el('option', null, 'Moyenne pondérée des modèles vérifiés'); o.value = 'moyenne'; s.appendChild(o); }
     majNoteModele();
   }
-  var VERSION_APPLI = '2026-12-11 16:40';
+  var VERSION_APPLI = '2026-12-11 16:50';
   (function () { var d = VERSION_APPLI.split('-'), mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     var h = (VERSION_APPLI.split(' ')[1] || '').replace(':', 'h'); $('version-appli').textContent = 'Mise à jour le ' + parseInt(d[2], 10) + ' ' + mois[+d[1] - 1] + ' ' + d[0].slice(0, 4) + (h ? ' à ' + h : ''); })();
   function majNoteModele() {
@@ -2753,9 +2751,9 @@ cloxa_CHV2025 <- list(
     $('clcg').parentNode.hidden = !calc.length;
     $('note-patient').textContent = calc.length ? 'Ces paramètres servent au calcul ' + calc.map(function (x) { return x[1]; }).join(', ') + (c.covariable.cle === 'CREAT' ? ', avec la créatinine de chaque ligne du tableau.' : '.') : 'Covariables du modèle, supposées constantes pendant le traitement.';
     majClcg();
-    var PASTILLES = { CREAT: ['CRÉATININE', ' sérique (µmol/L) :'], CLCR: ['CLAIRANCE', ' de la créatinine (mL/min) :'] }, pc = PASTILLES[c.covariable.cle];
+    var PASTILLES = { CREAT: ['Créatinine', ' sérique (µmol/L) :'], CLCR: ['Clairance', ' de la créatinine (mL/min) :'] }, pc = PASTILLES[c.covariable.cle];
     document.querySelectorAll('.lib-cov').forEach(function (l) {
-      if (pc) { l.innerHTML = ''; l.appendChild(el('span', 'pastille-cov', pc[0])); l.appendChild(document.createTextNode(pc[1])); } else l.textContent = c.covariable.libelle + ' :';
+      if (pc) { l.innerHTML = ''; l.appendChild(el('span', 'mot-cov', pc[0])); l.appendChild(document.createTextNode(pc[1])); } else l.textContent = c.covariable.libelle + ' :';
       ['cov-CREAT', 'cov-CLCR'].forEach(function (k) { l.parentNode.classList.toggle(k, k === 'cov-' + c.covariable.cle); });
     });
     ['d-cov', 'c-cov', 'p-cov'].forEach(verifierCov);
